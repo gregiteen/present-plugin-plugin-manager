@@ -10,6 +10,7 @@ import {
   auditVisibilityCheckout,
   classifyVisibilityPolicy,
   parseGithubRepoSlug,
+  scanOperatorHardcoding,
   setPluginVisibility,
 } from "../visibility-audit.mjs";
 
@@ -256,4 +257,39 @@ test("auditAllPluginVisibilities summarizes compliant and failing entries", asyn
   assert.equal(summary.ok, true);
   assert.equal(summary.total, 2);
   assert.equal(summary.compliant, 2);
+});
+
+test("scanOperatorHardcoding flags mesh IPs, private hostnames, personal paths, and tracked docs/projects on public repos", async (t) => {
+  const leakyDir = makePluginRepo(t, {
+    manifest: { id: "leaky-skill", license: "MIT" },
+  });
+  fs.mkdirSync(path.join(leakyDir, "skills", "start"), { recursive: true });
+  fs.writeFileSync(
+    path.join(leakyDir, "skills", "start", "SKILL.md"),
+    "Cloud is at 100.64.0.1:3900 (cloud.mesh.example.internal) and /Users/operatorperson/github\n"
+  );
+  fs.mkdirSync(path.join(leakyDir, "docs", "projects", "in-progress", "DEMO"), { recursive: true });
+  fs.writeFileSync(path.join(leakyDir, "docs", "projects", "in-progress", "DEMO", "DEMO_AUDIT.md"), "# Audit\n");
+  execFileSync("git", ["-C", leakyDir, "add", "-A"], { stdio: "ignore" });
+
+  const scan = scanOperatorHardcoding(leakyDir, { isPublicRepo: true });
+  assert.equal(scan.ok, false);
+  assert.ok(scan.findings.some((f) => f.includes("mesh CGNAT IP")));
+  assert.ok(scan.findings.some((f) => f.includes("private mesh hostname")));
+  assert.ok(scan.findings.some((f) => f.includes("operator home path")));
+  assert.ok(scan.findings.some((f) => f.includes("docs/projects/")));
+
+  await assert.rejects(
+    () => setPluginVisibility({
+      pathArg: leakyDir,
+      targetVisibility: "public",
+      probe: () => ({ found: true, value: "ghp_test" }),
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ id: 3, full_name: "gregiteen/tr-plugin-leaky-skill", private: true, visibility: "private" }),
+      }),
+    }),
+    /Refusing to set "leaky-skill" to public visibility/
+  );
 });

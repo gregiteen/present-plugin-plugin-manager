@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
@@ -287,6 +288,78 @@ export async function fetchGithubRepoMetadata({
   };
 }
 
+const OPERATOR_SCAN_TEXT_EXTS = new Set([
+  ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".txt", ".sh", ".yaml", ".yml", ".toml", ".html", ".css",
+]);
+const GENERIC_HOME_USERS = new Set(["user", "users", "you", "yourname", "example", "demo", "alice", "bob", "runner", "ci", "root", "ubuntu", "node", "app"]);
+const CGNAT_MESH_IP_RE = new RegExp("\\b100\\." + "64\\.\\d{1,3}\\.\\d{1,3}\\b");
+const PRIVATE_MESH_HOST_RE = /\b[a-z0-9-]+\.mesh\.[a-z0-9.-]+\b/i;
+const PERSONAL_HOME_PATH_RE = /\/(?:Users|home)\/([A-Za-z][A-Za-z0-9._-]{2,31})\//g;
+
+export function scanOperatorHardcoding(checkout, {
+  gitRunner = defaultGitRunner,
+  isPublicRepo = false,
+} = {}) {
+  const findings = [];
+  const trackedRes = gitRunner(checkout, ["ls-files"]);
+  if (!trackedRes.ok) {
+    return { ok: true, scanned: 0, findings };
+  }
+  const tracked = trackedRes.stdout
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (isPublicRepo) {
+    const projectDocs = tracked.filter((rel) => rel === "docs/projects" || rel.startsWith("docs/projects/"));
+    if (projectDocs.length > 0) {
+      findings.push(`public repository tracks ${projectDocs.length} internal docs/projects/ file(s) (e.g. ${projectDocs[0]})`);
+    }
+  }
+
+  let scanned = 0;
+  for (const rel of tracked) {
+    if (
+      rel.startsWith("test/") ||
+      rel.startsWith("tests/") ||
+      rel.startsWith("docs/projects/") ||
+      rel === "package-lock.json" ||
+      rel === "pnpm-lock.yaml" ||
+      rel.endsWith(".test.mjs") ||
+      rel.endsWith(".spec.mjs")
+    ) {
+      continue;
+    }
+    const ext = path.extname(rel).toLowerCase();
+    if (!OPERATOR_SCAN_TEXT_EXTS.has(ext) && path.basename(rel) !== "LICENSE") continue;
+    const full = path.join(checkout, rel);
+    const stat = safeStat(full);
+    if (!stat || !stat.isFile() || stat.size > 512 * 1024) continue;
+    let content;
+    try {
+      content = fs.readFileSync(full, "utf8");
+    } catch {
+      continue;
+    }
+    scanned++;
+    if (CGNAT_MESH_IP_RE.test(content)) {
+      findings.push(`${rel}: contains hardcoded mesh CGNAT IP literal`);
+    }
+    if (PRIVATE_MESH_HOST_RE.test(content)) {
+      findings.push(`${rel}: contains hardcoded private mesh hostname`);
+    }
+    for (const match of content.matchAll(PERSONAL_HOME_PATH_RE)) {
+      const user = match[1].toLowerCase();
+      if (!GENERIC_HOME_USERS.has(user)) {
+        findings.push(`${rel}: contains hardcoded operator home path (/Users|home/${match[1]}/)`);
+        break;
+      }
+    }
+  }
+
+  return { ok: findings.length === 0, scanned, findings };
+}
+
 export async function auditVisibilityCheckout({
   pathArg,
   pluginId,
@@ -394,6 +467,14 @@ export async function auditVisibilityCheckout({
     }
   }
 
+  const isPublicRepo = remote?.visibility === "public" || policy.expectedVisibility === "public";
+  const operatorLeakScan = scanOperatorHardcoding(checkout, { gitRunner, isPublicRepo });
+  if (!operatorLeakScan.ok) {
+    for (const finding of operatorLeakScan.findings) {
+      issues.push(`operator-hardcoding: ${finding}`);
+    }
+  }
+
   return {
     ok: issues.length === 0,
     pluginId: manifest?.id ?? pluginId ?? path.basename(checkout),
@@ -406,6 +487,7 @@ export async function auditVisibilityCheckout({
     repository: slugInfo?.slug ?? null,
     actualVisibility: remote?.visibility ?? null,
     remoteVerified: Boolean(remote?.ok && remote?.found),
+    operatorLeakScan,
     issues,
   };
 }
@@ -528,6 +610,14 @@ export async function setPluginVisibility({
     throw new Error(
       `Refusing to set closed/commercial plugin "${current.pluginId}" (${current.reason}) to public visibility`
     );
+  }
+  if (targetVisibility === "public") {
+    const publicScan = scanOperatorHardcoding(current.checkout, { gitRunner, isPublicRepo: true });
+    if (!publicScan.ok) {
+      throw new Error(
+        `Refusing to set "${current.pluginId}" to public visibility: ${publicScan.findings.join("; ")}`
+      );
+    }
   }
   if (!current.repository || !current.remoteVerified) {
     throw new Error(
