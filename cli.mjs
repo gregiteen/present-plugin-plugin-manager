@@ -17,6 +17,7 @@ import {
   auditVisibilityCheckout,
   formatVisibilityReport,
   setPluginVisibility,
+  verifyGithubIdentity,
 } from "./visibility-audit.mjs";
 
 const DELEGATED = [
@@ -158,10 +159,10 @@ async function changeDependencies(args, finalize = false) {
   }
 }
 
-function createManagedPlugin(args) {
+async function createManagedPlugin(args) {
   try {
     if (args.includes('--help') || args.includes('-h') || !args.length) {
-      console.log('Plugin Manager create provisions a CLI, registered Total Recall/SSSS brain, Project Manager documents and Code Quality gates before linking or remote creation. Private GitHub is the default; --local-only skips GitHub, --no-install skips the runtime link only, and --public explicitly selects public visibility. A scaffold is not a release.');
+      console.log('Plugin Manager create provisions a CLI, registered Total Recall/SSSS brain, Project Manager documents and Code Quality gates before linking or remote creation. Supports --tier <core|open|commercial>, --archetype <capability-app|service-connector|commercial-managed|bundled-core|brick-only|import-bridge>, and --spec <PluginSpec-v1.json|->. Private GitHub is the default (commercial plugins always stay private); --local-only skips GitHub, --no-install skips the runtime link only, and --public explicitly selects public visibility for open/core plugins. A scaffold is not a release.');
       return delegateToCorePlugin('create', ['--help']);
     }
     const forwarded = creationArgs(args);
@@ -170,11 +171,9 @@ function createManagedPlugin(args) {
     });
     if (!supportsManagedLifecycle(help)) throw new Error('Installed Total Recall Core does not support managed plugin lifecycle; update Core before creating a plugin. No scaffold was created.');
     if (forwarded.includes('--github')) {
-      try {
-        const owner = execFileSync('gh', ['api', 'user', '--jq', '.login'], {encoding:'utf8', stdio:['ignore','pipe','ignore'], timeout:15000}).trim();
-        if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(owner)) throw new Error('Invalid GitHub account');
-      } catch {
-        throw new Error('GitHub CLI identity unavailable. Provision an authenticated GitHub CLI session through the Auth/Git owner, or explicitly choose --local-only. No scaffold was created.');
+      const identity = await verifyGithubIdentity();
+      if (!identity.ok) {
+        throw new Error(`Auth-backed GitHub identity unavailable (${identity.error}). Store github_token via 'total-recall auth secret set github_token --stdin', or explicitly choose --local-only. No scaffold was created.`);
       }
     }
     return delegateToCorePlugin('create', forwarded);

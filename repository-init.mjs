@@ -1,17 +1,58 @@
 import path from 'node:path';
+import { loadPluginSpecFile, resolveTierAndArchetype, specToCreateArgs } from './plugin-spec.mjs';
 
 // Plugin Manager owns creation intent; Core owns the scaffold and GitHub adapter.
 export function supportsManagedLifecycle(help) {
   return typeof help === 'string' && /--managed-lifecycle\s+Require complete SSSS, Project Manager and quality provisioning/.test(help);
 }
 
-export function creationArgs(args) {
+function readOptionValue(args, flag) {
+  const index = args.indexOf(flag);
+  if (index === -1) return null;
+  const value = args[index + 1];
+  if (typeof value !== 'string' || !value.trim() || value.startsWith('-')) {
+    throw new Error(`Missing or invalid value for ${flag}`);
+  }
+  return value.trim();
+}
+
+export function creationArgs(args, { readFileSync } = {}) {
   if (!args.length || args.includes('--help') || args.includes('-h')) return args.slice();
-  const local = args.includes('--local-only');
-  if (local && (args.includes('--github') || args.includes('--public'))) {
+
+  let working = args.slice();
+  const specIdx = working.indexOf('--spec');
+  if (specIdx !== -1) {
+    const specPath = working[specIdx + 1];
+    if (typeof specPath !== 'string' || !specPath.trim() || (specPath.startsWith('-') && specPath !== '-')) {
+      throw new Error('Missing or invalid value for --spec');
+    }
+    const spec = loadPluginSpecFile(specPath, readFileSync ? { readFileSync } : undefined);
+    const remaining = [...working.slice(0, specIdx), ...working.slice(specIdx + 2)];
+    working = [...specToCreateArgs(spec), ...remaining];
+  }
+
+  const local = working.includes('--local-only');
+  const isPublic = working.includes('--public');
+  if (local && (working.includes('--github') || isPublic)) {
     throw new Error('--local-only cannot be combined with --github or --public');
   }
-  const forwarded = args.filter(arg => arg !== '--local-only' && arg !== '--managed-lifecycle');
+
+  const tier = readOptionValue(working, '--tier');
+  const archetype = readOptionValue(working, '--archetype');
+  if (tier || archetype) {
+    const resolved = resolveTierAndArchetype({ tier, archetype, isPublic });
+    if (resolved.definition?.capability && !working.includes('--capability')) {
+      working.push('--capability');
+    }
+    if (resolved.definition?.withUi && !working.includes('--with-ui')) {
+      working.push('--with-ui');
+    }
+    if (resolved.tier && !tier) {
+      working.push('--tier', resolved.tier);
+    }
+  }
+
+  const forwarded = working.filter(arg => arg !== '--local-only' && arg !== '--managed-lifecycle');
   forwarded.push('--managed-lifecycle');
   if (!local && !forwarded.includes('--github')) forwarded.push('--github');
   return forwarded;

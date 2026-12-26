@@ -122,10 +122,61 @@
       },
       {
         "name": "create",
-        "description": "Scaffold a plugin with a private GitHub repository by default; use --local-only for offline or --public for explicit public creation",
+        "description": "Scaffold a plugin from --tier, --archetype, or --spec (PluginSpec v1) with Auth-backed private GitHub provisioning by default; commercial plugins never allow --public",
         "effect": "write",
         "output": "text",
-        "timeout_ms": 600000
+        "timeout_ms": 600000,
+        "args": [
+          {
+            "name": "id",
+            "positional": true,
+            "type": "string",
+            "label": "Plugin ID (kebab-case; optional when --spec provides id)"
+          },
+          {
+            "name": "tier",
+            "flag": "--tier",
+            "type": "choice",
+            "options": [
+              "core",
+              "open",
+              "commercial"
+            ],
+            "label": "Distribution tier"
+          },
+          {
+            "name": "archetype",
+            "flag": "--archetype",
+            "type": "choice",
+            "options": [
+              "capability-app",
+              "service-connector",
+              "commercial-managed",
+              "bundled-core",
+              "brick-only",
+              "import-bridge"
+            ],
+            "label": "Plugin creation archetype"
+          },
+          {
+            "name": "spec",
+            "flag": "--spec",
+            "type": "string",
+            "label": "Path to PluginSpec v1 JSON file (or - for stdin)"
+          },
+          {
+            "name": "localOnly",
+            "flag": "--local-only",
+            "type": "boolean",
+            "label": "Skip GitHub provisioning for offline development"
+          },
+          {
+            "name": "public",
+            "flag": "--public",
+            "type": "boolean",
+            "label": "Explicitly create a public GitHub repo (open/core tiers only)"
+          }
+        ]
       },
       {
         "name": "resume-private",

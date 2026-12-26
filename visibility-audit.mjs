@@ -177,6 +177,50 @@ function readGithubToken(probe = defaultTotalRecallJson) {
   return token;
 }
 
+export async function verifyGithubIdentity({
+  token: suppliedToken,
+  probe = defaultTotalRecallJson,
+  fetchImpl = globalThis.fetch,
+} = {}) {
+  const token = suppliedToken !== undefined ? suppliedToken : readGithubToken(probe);
+  if (!token) {
+    return { ok: false, login: null, error: "GitHub credential (github_token) unavailable from Auth" };
+  }
+  if (typeof fetchImpl !== "function") {
+    return { ok: false, login: null, error: "HTTP fetch implementation unavailable" };
+  }
+  let response;
+  try {
+    response = await fetchImpl("https://api.github.com/user", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "Total-Recall-Plugin-Manager",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (error) {
+    return { ok: false, login: null, error: `GitHub API identity check failed: ${error?.message || "network error"}` };
+  }
+  if (!response.ok) {
+    return { ok: false, login: null, status: response.status, error: `GitHub API identity check returned HTTP ${response.status}` };
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    return { ok: false, login: null, error: "GitHub API identity check returned invalid JSON" };
+  }
+  const login = typeof data?.login === "string" ? data.login.trim() : "";
+  if (!GITHUB_OWNER_RE.test(login)) {
+    return { ok: false, login: null, error: "GitHub API returned invalid user login" };
+  }
+  return { ok: true, login };
+}
+
 export async function fetchGithubRepoMetadata({
   owner,
   repo,
