@@ -12,11 +12,17 @@ import { liveDependencyInventory } from "./dependency-inventory.mjs";
 import { finalizeDependency, migrateDependency } from "./dependency-migration.mjs";
 import { creationArgs, supportsManagedLifecycle, resumePrivateArgs } from "./repository-init.mjs";
 import { auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
+import {
+  auditAllPluginVisibilities,
+  auditVisibilityCheckout,
+  formatVisibilityReport,
+  setPluginVisibility,
+} from "./visibility-audit.mjs";
 
 const DELEGATED = [
   "list", "library", "chunks", "refresh", "info", "available", "peers",
   "search", "update", "install", "remove", "share", "unshare",
-  "publish", "monetize", "license", "on", "off", "on-use",
+  "monetize", "license", "on", "off", "on-use",
   "vendor", "bricks", "copies", "replacements"
 ];
 
@@ -43,7 +49,6 @@ function auditSkills(args) {
       total++;
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
       const hasSkillsArr = Array.isArray(manifest.skills) && manifest.skills.length > 0;
-      // Every declared skill must resolve to an existing SKILL.md under the plugin.
       const missingSkillFiles = hasSkillsArr
         ? manifest.skills
             .filter((s) => !s || !s.path)
@@ -160,14 +165,11 @@ function createManagedPlugin(args) {
       return delegateToCorePlugin('create', ['--help']);
     }
     const forwarded = creationArgs(args);
-    // Older Core versions silently ignore unrecognized trailing creation options.
-    // Refuse to create anything until the installed Core advertises the strict contract.
     const help = execFileSync('total-recall', ['plugin', 'create', '--help'], {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000,
     });
     if (!supportsManagedLifecycle(help)) throw new Error('Installed Total Recall Core does not support managed plugin lifecycle; update Core before creating a plugin. No scaffold was created.');
     if (forwarded.includes('--github')) {
-      // Require the existing GitHub CLI session; never guess an account or transfer secrets.
       try {
         const owner = execFileSync('gh', ['api', 'user', '--jq', '.login'], {encoding:'utf8', stdio:['ignore','pipe','ignore'], timeout:15000}).trim();
         if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(owner)) throw new Error('Invalid GitHub account');
@@ -213,6 +215,97 @@ function auditLifecycle(args) {
   }
 }
 
+async function auditVisibility(args) {
+  try {
+    const { values } = parseArgs({
+      args,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        path: { type: "string" },
+        plugin: { type: "string" },
+        all: { type: "boolean" },
+        "local-only": { type: "boolean" },
+      },
+    });
+    if (values.help) {
+      return console.log("Usage: total-recall plugin-manager audit-visibility [--plugin ID | --path PATH | --all] [--local-only] [--json]");
+    }
+    if (values.all && (values.plugin !== undefined || values.path !== undefined)) {
+      throw new Error("--all cannot be combined with --plugin or --path");
+    }
+    if (values.path !== undefined && !values.path.trim()) {
+      throw new Error("--path must be a non-empty path");
+    }
+    if (values.plugin !== undefined && !values.plugin.trim()) {
+      throw new Error("--plugin must be a non-empty plugin ID");
+    }
+    const verifyRemote = !values["local-only"];
+    const report = values.all
+      ? await auditAllPluginVisibilities({ verifyRemote })
+      : await auditVisibilityCheckout({
+          pathArg: values.path,
+          pluginId: values.plugin,
+          verifyRemote,
+        });
+    if (!report.ok && process.env.TR_PLUGIN_COMMAND_MODE !== "composable") {
+      process.exitCode = 1;
+    }
+    return dependencyResult(values, report, formatVisibilityReport(report));
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
+async function changeVisibility(args) {
+  try {
+    const { values } = parseArgs({
+      args,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        plugin: { type: "string" },
+        path: { type: "string" },
+        visibility: { type: "string" },
+        apply: { type: "string" },
+      },
+    });
+    if (values.help) {
+      return console.log("Usage: total-recall plugin-manager set-visibility (--plugin ID | --path PATH) --visibility <private|public> [--apply REVISION] [--json]");
+    }
+    if (!values.plugin && !values.path) {
+      throw new Error("Select an installed plugin with --plugin ID or --path PATH");
+    }
+    const result = await setPluginVisibility({
+      pluginId: values.plugin,
+      pathArg: values.path,
+      targetVisibility: values.visibility,
+      applyRevision: values.apply,
+    });
+    return dependencyResult(values, { ok: true, ...result }, [
+      `${result.pluginId} (${result.repository}): ${result.action} [${result.applied ? "applied" : "preview"}]`,
+      `  Revision: ${result.revision}`,
+    ]);
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
+async function publishManagedPlugin(args) {
+  try {
+    const targetId = args.find((a) => !a.startsWith("-"));
+    if (targetId) {
+      const visibility = await auditVisibilityCheckout({ pluginId: targetId, verifyRemote: true });
+      if (!visibility.ok) {
+        throw new Error(
+          `Refusing to publish "${targetId}" due to tier/visibility policy violation: ${visibility.issues.join("; ")}`
+        );
+      }
+    }
+    return delegateToCorePlugin("publish", args);
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
 function resumePrivate(args) {
   try {
     const { values }=parseArgs({args,options:{...DEPENDENCY_OPTIONS,plugin:{type:'string'},apply:{type:'string'}}});
@@ -235,8 +328,11 @@ function resumePrivate(args) {
 const IMPLEMENTED = {
   create: createManagedPlugin,
   "resume-private": resumePrivate,
+  publish: publishManagedPlugin,
   "audit-skills": auditSkills,
   "audit-lifecycle": auditLifecycle,
+  "audit-visibility": auditVisibility,
+  "set-visibility": changeVisibility,
   "dependency-audit": auditDependencies,
   "dependency-migrate": changeDependencies,
   "dependency-finalize": (args) => changeDependencies(args, true),
@@ -250,8 +346,6 @@ export async function run(argv = []) {
   const wantsHelp = args.includes("--help") || args.includes("-h");
 
   if (wantsHelp || sub === "help") {
-    // Help is pure discovery. Never invoke a delegated operation, even if the
-    // installed Core does not implement that operation's --help contract.
     const manifest = JSON.parse(fs.readFileSync(new URL("./plugin.json", import.meta.url), "utf8"));
     const commands = new Map(manifest.cli.subcommands.map(command => [command.name, command]));
     const selected = commands.get(sub);

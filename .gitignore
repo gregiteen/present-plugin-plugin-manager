@@ -1,11 +1,28 @@
 node_modules/
 .env*
 .agent/skills/total-recall/
+.agents/
+.aider*
+.claude/
+.cline/
+.clinerules/
+.cursor/
+.cursorrules
+.devin/
+.dsh/
+.goosehints
+.grok/
+.hermes/
+.muse/
+.openhands/
+.ssss-locks/
+AGENTS.md
+CLAUDE.md
+INSTRUCTIONS.md
+.clauderules
 dist/
 reports/
 .DS_Store
-INSTRUCTIONS.md
-AGENTS.md
 
 # Total Recall brain state (machine-local: holds a live PAT)
 .agent/skills/total-recall/config/brain.json

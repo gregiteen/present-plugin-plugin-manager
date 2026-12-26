@@ -2,12 +2,22 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "plugin-manager",
   "name": "Plugin Manager",
-  "version": "0.1.5",
-  "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins and their skills.",
+  "version": "0.1.6",
+  "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins, visibility tiers, and skills.",
   "license": "MIT",
+  "distribution": {
+    "tier": "core",
+    "license": "open"
+  },
   "reuse": {
-    "commands": [],
-    "owned": "Manage owner dependency layout using the Total Recall core plugin and project brain inventories."
+    "commands": [
+      "total-recall auth secret",
+      "total-recall git provision-private",
+      "total-recall ssss status",
+      "total-recall code-quality gate",
+      "total-recall code-quality report"
+    ],
+    "owned": "Own plugin creation intent, end-to-end lifecycle and conformance auditing, tier and GitHub visibility policy enforcement, and shared dependency store migration."
   },
   "auth": {
     "plugin": "auth",
@@ -22,11 +32,12 @@
       "Manage Total Recall plugins",
       "Create, install, update, refresh, vendor, or inspect plugins",
       "Audit plugin SKILL.md and manifest.skills coverage",
-      "Audit a plugin checkout against the end-to-end plugin lifecycle checklist",
+      "Audit a plugin checkout against the end-to-end plugin lifecycle and conformance checklist",
+      "Audit or enforce 3-tier open-core and commercial GitHub repository visibility policies",
       "Audit and migrate plugin owner dependencies to the machine's shared store"
     ],
     "router": {
-      "pattern": "plugin-manager\\s+(list|info|refresh|create|install|update|vendor|audit-skills|audit-lifecycle|dependency-audit|dependency-migrate|dependency-finalize)",
+      "pattern": "plugin-manager\\s+(list|info|refresh|create|install|update|vendor|audit-skills|audit-lifecycle|audit-visibility|set-visibility|dependency-audit|dependency-migrate|dependency-finalize)",
       "use": "total-recall plugin-manager <subcommand>"
     },
     "owned_commands": [
@@ -184,7 +195,7 @@
       },
       {
         "name": "publish",
-        "description": "Publish an installed plugin to the Store and generate a share link",
+        "description": "Verify tier/visibility compliance, publish an installed plugin to the Store, and generate a share link",
         "effect": "write",
         "output": "json"
       },
@@ -214,7 +225,7 @@
       },
       {
         "name": "audit-lifecycle",
-        "description": "Audit a plugin checkout against the complete end-to-end plugin lifecycle checklist",
+        "description": "Audit a plugin checkout against the complete end-to-end plugin lifecycle and conformance checklist",
         "effect": "read",
         "output": "json",
         "args": [
@@ -235,6 +246,90 @@
             "flag": "--release-receipt",
             "type": "string",
             "label": "Named recorded Cloudroom release receipt"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable JSON output"
+          }
+        ]
+      },
+      {
+        "name": "audit-visibility",
+        "description": "Verify 3-tier open-core and closed commercial license and GitHub visibility compliance",
+        "effect": "read",
+        "output": "json",
+        "timeout_ms": 300000,
+        "args": [
+          {
+            "name": "plugin",
+            "flag": "--plugin",
+            "type": "string",
+            "label": "Installed plugin ID"
+          },
+          {
+            "name": "path",
+            "flag": "--path",
+            "type": "string",
+            "label": "Plugin checkout path"
+          },
+          {
+            "name": "all",
+            "flag": "--all",
+            "type": "boolean",
+            "label": "Audit all installed plugins"
+          },
+          {
+            "name": "localOnly",
+            "flag": "--local-only",
+            "type": "boolean",
+            "label": "Skip remote GitHub API lookup"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable JSON output"
+          }
+        ]
+      },
+      {
+        "name": "set-visibility",
+        "description": "Preview or apply an Auth-backed GitHub repository visibility change while blocking public exposure of commercial plugins",
+        "effect": "write",
+        "output": "json",
+        "terminal_only": true,
+        "timeout_ms": 120000,
+        "args": [
+          {
+            "name": "plugin",
+            "flag": "--plugin",
+            "type": "string",
+            "label": "Installed plugin ID"
+          },
+          {
+            "name": "path",
+            "flag": "--path",
+            "type": "string",
+            "label": "Plugin checkout path"
+          },
+          {
+            "name": "visibility",
+            "flag": "--visibility",
+            "type": "choice",
+            "options": [
+              "private",
+              "public"
+            ],
+            "label": "Target GitHub visibility",
+            "required": true
+          },
+          {
+            "name": "apply",
+            "flag": "--apply",
+            "type": "string",
+            "label": "Reviewed 64-character SHA-256 preview revision"
           },
           {
             "name": "json",
@@ -362,7 +457,7 @@
         "kind": "panel",
         "tag": "tr-plugin-manager-home",
         "module": "ui/home.js",
-        "description": "Plugin Manager lifecycle console and SKILL.md coverage audit"
+        "description": "Plugin Manager lifecycle, visibility, and SKILL.md coverage console"
       }
     ]
   },
@@ -370,7 +465,7 @@
     {
       "id": "plugin-manager",
       "path": "./skills/plugin-manager/SKILL.md",
-      "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins and their skills."
+      "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins, visibility tiers, and skills."
     }
   ]
 }

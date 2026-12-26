@@ -761,6 +761,279 @@ function checkGitStatus(checkoutReal, gitRunner, gitRoot) {
   };
 }
 
+function walkOwnedFiles(dir, out = [], base = dir) {
+  let entries = [];
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return out;
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || ["node_modules", "bricks", "dist", "reports"].includes(entry.name)) {
+      continue;
+    }
+    const abs = path.join(dir, entry.name);
+    if (entry.isSymbolicLink()) continue;
+    if (entry.isDirectory()) walkOwnedFiles(abs, out, base);
+    else if (entry.isFile()) out.push(path.relative(base, abs));
+  }
+  return out;
+}
+
+function parseYamlList(rawVal) {
+  const trimmed = rawVal.trim();
+  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+    return trimmed
+      .slice(1, -1)
+      .split(",")
+      .map((item) => item.trim().replace(/^['"]|['"]$/g, ""))
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function parseChunkFrontmatter(markdown) {
+  const match = typeof markdown === "string" ? markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/) : null;
+  if (!match) return null;
+  const lines = match[1].split(/\r?\n/);
+  const data = { surfaces: [], operations: [] };
+  let activeList = null;
+
+  for (const line of lines) {
+    const listItem = line.match(/^\s*-\s+(.+?)\s*$/);
+    if (listItem && activeList) {
+      const val = listItem[1].replace(/^['"]|['"]$/g, "").trim();
+      if (val) data[activeList].push(val);
+      continue;
+    }
+    activeList = null;
+    const kv = line.match(/^([A-Za-z0-9_-]+)\s*:\s*(.*)$/);
+    if (!kv) continue;
+    const [, key, rawVal] = kv;
+    const val = rawVal.trim();
+    if (key === "surfaces" || key === "operations") {
+      if (!val) {
+        activeList = key;
+      } else {
+        data[key] = parseYamlList(val);
+      }
+    } else {
+      data[key] = val.replace(/^['"]|['"]$/g, "");
+    }
+  }
+  return data;
+}
+
+export function checkConformance(checkoutReal, manifest, manifestError) {
+  if (manifestError || !manifest || typeof manifest !== "object") {
+    return {
+      ok: false,
+      issues: [manifestError || "plugin.json is missing or invalid"],
+    };
+  }
+
+  const issues = [];
+  const ownedFiles = walkOwnedFiles(checkoutReal);
+  const pkgPath = path.join(checkoutReal, "package.json");
+  let pkg = null;
+  if (safeStat(pkgPath)?.isFile()) {
+    try { pkg = readJson(pkgPath); } catch { /* handled by checkPackage */ }
+  }
+
+  // 1. Reject retired legacy card fields/assets.
+  const obsoleteFields = ["card", "card_face", "card_layout"].filter((field) => Object.hasOwn(manifest, field));
+  const elements = Array.isArray(manifest.ui?.elements) ? manifest.ui.elements : [];
+  if (elements.some((el) => ["card", "card-face"].includes(el?.kind))) {
+    obsoleteFields.push("ui.elements[card]");
+  }
+  for (const rel of ownedFiles) {
+    if (/^ui\/(card|card-face)\.(?:m?js|css)$/.test(rel.replace(/\\/g, "/"))) {
+      obsoleteFields.push(rel);
+    }
+  }
+  if (obsoleteFields.length > 0) {
+    issues.push(`retired legacy card declarations or assets present: ${obsoleteFields.join(", ")}`);
+  }
+
+  // 2. CLI subcommand effects, stdin-only secrets, and status read binding.
+  const subcommands = Array.isArray(manifest.cli?.subcommands) ? manifest.cli.subcommands : [];
+  const validEffects = new Set(["read", "write", "destructive", "send"]);
+  for (const sub of subcommands) {
+    if (!validEffects.has(sub?.effect)) {
+      issues.push(`cli subcommand "${sub?.name || "(unnamed)"}" must declare a valid effect (read, write, destructive, send)`);
+    }
+    for (const arg of Array.isArray(sub?.args) ? sub.args : []) {
+      if (arg?.secret === true && arg.flag !== undefined) {
+        issues.push(`cli secret argument "${sub?.name}.${arg?.name}" must travel over stdin without a flag`);
+      }
+    }
+  }
+  if (manifest.status?.command) {
+    const bound = subcommands.find((s) => s?.name === manifest.status.command);
+    if (!bound) {
+      issues.push(`status.command "${manifest.status.command}" is not a declared cli subcommand`);
+    } else if (bound.effect && bound.effect !== "read") {
+      issues.push(`status.command "${manifest.status.command}" must have effect "read"`);
+    }
+  }
+
+  // 3. Home UI anti-fabrication, anti-reassurance, and credential input safety.
+  const isBrick = Boolean(
+    manifest.brick === true ||
+    manifest.kind === "brick" ||
+    manifest.type === "brick" ||
+    manifest.ui === false
+  );
+  if (!isBrick && typeof manifest.ui?.home === "string") {
+    const homeEl = elements.find((el) => el?.id === manifest.ui.home);
+    if (typeof homeEl?.module === "string" && homeEl.module.trim()) {
+      const modCheck = resolveConfinedFile(checkoutReal, path.resolve(checkoutReal, homeEl.module.trim()));
+      if (modCheck.found) {
+        const homeSource = fs.readFileSync(modCheck.found, "utf8");
+        if (/\b(?:hostname|loadAvg|usedPercent|uptimeSeconds)\s*:\s*(?:["'][^"']+["']|\[\s*\d|\d)/.test(homeSource)) {
+          issues.push("Home module initializes live telemetry fields with seeded literal values");
+        }
+        if (/(?:\|\||\?\?)\s*['"](?:Up to date|Synced|Repository Active|ONLINE|Healthy|Connected|All good|OK)['"]/.test(homeSource)) {
+          issues.push("Home module uses reassuring success defaults for unverified readings");
+        }
+        const hasAuth = manifest.auth?.plugin === "auth" && manifest.auth.session_verification === true;
+        const credentialPanel = Array.isArray(homeEl.events) && homeEl.events.includes("save-token") &&
+          Boolean(homeEl.props?.view) && Array.isArray(manifest.secrets) && manifest.secrets.length === 1;
+        const ownsCredentialStore = manifest.id === "auth" && hasAuth &&
+          Array.isArray(homeEl.events) && homeEl.events.includes("auth-inventory") && homeEl.events.includes("auth-credential-mutate");
+        if (!credentialPanel && !ownsCredentialStore && /type\s*=\s*["']password["']|input\.type\s*=\s*["']password["']/.test(homeSource)) {
+          issues.push("Home module renders a raw password input instead of routing credentials through Auth");
+        }
+      }
+    }
+  }
+
+  // 4. SSSS page-block operation coverage whenever ui/chunks/ is present.
+  const chunksDir = path.join(checkoutReal, "ui", "chunks");
+  const chunkFiles = ownedFiles.filter((rel) => /^ui\/chunks\/[^/]+\.md$/.test(rel.replace(/\\/g, "/")));
+  if (!isBrick && (safeStat(chunksDir)?.isDirectory() || chunkFiles.length > 0)) {
+    const coveredOps = new Set();
+    let pageBlockCount = 0;
+    for (const rel of chunkFiles) {
+      const full = resolveConfinedFile(checkoutReal, path.join(checkoutReal, rel));
+      if (!full.found) continue;
+      const fm = parseChunkFrontmatter(fs.readFileSync(full.found, "utf8"));
+      if (!fm || fm.type !== "ui-chunk:chunk") {
+        issues.push(`SSSS UI chunk ${rel} is missing type: ui-chunk:chunk frontmatter`);
+        continue;
+      }
+      if (fm.plugin !== manifest.id) {
+        issues.push(`SSSS UI chunk ${rel} declares plugin "${fm.plugin}" instead of "${manifest.id}"`);
+        continue;
+      }
+      if (fm.surfaces.includes("page")) {
+        pageBlockCount++;
+        for (const op of fm.operations) coveredOps.add(op);
+      }
+    }
+    if (pageBlockCount === 0) {
+      issues.push("ui/chunks/ contains no validated page-surface SSSS blocks");
+    } else if (subcommands.length > 0) {
+      const uncovered = subcommands.map((s) => s?.name).filter((name) => name && !coveredOps.has(name));
+      if (uncovered.length > 0) {
+        issues.push(`ui/chunks/ page blocks omit declared cli operations: ${uncovered.join(", ")}`);
+      }
+    }
+  }
+
+  // 5. Secret isolation (no ambient process.env.<KEY>; resolve via Auth).
+  const secrets = Array.isArray(manifest.secrets) ? manifest.secrets : [];
+  if (secrets.length > 0) {
+    const runtimeJsFiles = ownedFiles.filter((rel) => {
+      const norm = rel.replace(/\\/g, "/");
+      return /\.(?:m?js)$/.test(norm) && !norm.startsWith("test/") && !norm.startsWith("docs/");
+    });
+    for (const secret of secrets) {
+      const key = typeof secret?.key === "string" ? secret.key.trim() : "";
+      if (!key) continue;
+      const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const envRe = new RegExp(`process\\.env(?:\\.${escaped}|\\[\\s*["']${escaped}["']\\s*\\])`);
+      for (const rel of runtimeJsFiles) {
+        const full = resolveConfinedFile(checkoutReal, path.join(checkoutReal, rel));
+        if (full.found && envRe.test(fs.readFileSync(full.found, "utf8"))) {
+          issues.push(`declared secret "${key}" is read from ambient process.env in ${rel}`);
+          break;
+        }
+      }
+    }
+    if (manifest.id !== "auth") {
+      const usesAuth = runtimeJsFiles.some((rel) => {
+        const full = resolveConfinedFile(checkoutReal, path.join(checkoutReal, rel));
+        return Boolean(full.found && /auth['"],\s*['"]secret|auth\s+secret|loadPluginModule\(\s*['"]auth['"]/.test(fs.readFileSync(full.found, "utf8")));
+      });
+      if (!usesAuth) {
+        issues.push("plugin declares secrets[] without resolving credentials through Auth");
+      }
+    }
+  }
+
+  // 6. Declared ecosystem reuse contract.
+  if (manifest.reuse !== undefined) {
+    const cmds = manifest.reuse?.commands;
+    const owned = manifest.reuse?.owned;
+    const validCmds = Array.isArray(cmds) && cmds.every((c) => typeof c === "string" && c.startsWith("total-recall "));
+    if (typeof owned !== "string" || !owned.trim() || !validCmds) {
+      issues.push("manifest.reuse must declare non-empty owned string and commands[] starting with 'total-recall '");
+    } else if (manifest.id !== "auth" && secrets.length > 0 && !cmds.includes("total-recall auth secret")) {
+      issues.push("plugin declaring secrets[] with manifest.reuse must include 'total-recall auth secret' in reuse.commands");
+    }
+  }
+
+  // 7. Standalone host-free capability/ brick contract when present.
+  const capDir = path.join(checkoutReal, "capability");
+  if (safeStat(capDir)?.isDirectory() || manifest.capability !== undefined) {
+    const entryRel = typeof manifest.capability?.entry === "string" && manifest.capability.entry.trim()
+      ? manifest.capability.entry.trim()
+      : "capability/index.mjs";
+    const entryCheck = resolveConfinedFile(checkoutReal, path.resolve(checkoutReal, entryRel));
+    if (entryCheck.escaped || !entryCheck.found) {
+      issues.push(`declared capability entry not found inside checkout: ${entryRel}`);
+    } else {
+      const capSrc = fs.readFileSync(entryCheck.found, "utf8");
+      if (/total-recall|TOTAL_RECALL_BIN|auth\s+secret/.test(capSrc)) {
+        issues.push(`standalone capability ${entryRel} references Total Recall host or Auth CLI`);
+      }
+      if (/example\.com|example\.org|localhost:\d+/.test(capSrc)) {
+        issues.push(`standalone capability ${entryRel} contains placeholder domains or localhost ports`);
+      }
+      if (/process\.argv|process\.exitCode/.test(capSrc)) {
+        issues.push(`standalone capability ${entryRel} accesses process.argv or process.exitCode`);
+      }
+      if (!/export\s+(?:async\s+)?(?:function|const|class)\b|export\s*\{/.test(capSrc)) {
+        issues.push(`standalone capability ${entryRel} exports no callable symbol`);
+      }
+    }
+    if (safeStat(path.join(capDir, "ui"))?.isDirectory()) {
+      issues.push("capability/ui must not exist inside a standalone capability brick");
+    }
+  }
+
+  // 8. Static closed/commercial vs open tier-license coherence.
+  const isPaid = Boolean(manifest.monetization?.model && manifest.monetization.model !== "free");
+  const isClosed = manifest.distribution?.license === "closed" || isPaid;
+  if (isClosed) {
+    if (manifest.license !== "UNLICENSED") {
+      issues.push(`closed or monetized plugin must set manifest.license="UNLICENSED" (found ${JSON.stringify(manifest.license)})`);
+    }
+    if (pkg && pkg.private !== true) {
+      issues.push("closed or monetized plugin must set package.json \"private\": true");
+    }
+  }
+  if (manifest.license === "UNLICENSED" && (manifest.distribution?.license === "open" || manifest.distribution?.tier === "core")) {
+    issues.push("UNLICENSED plugin cannot declare distribution.license=\"open\" or distribution.tier=\"core\"");
+  }
+
+  return {
+    ok: issues.length === 0,
+    issues,
+  };
+}
+
 export function auditLifecycleCheckout({
   pathArg,
   pluginId,
@@ -811,6 +1084,7 @@ export function auditLifecycleCheckout({
     qualityGates: checkQualityGates(checkout, probe),
     projectDocs: checkProjectDocs(checkout),
     homeUi: checkHomeUi(checkout, manifest, manifestError),
+    conformance: checkConformance(checkout, manifest, manifestError),
     gitRemote: checkGitRemote(checkout, gitRunner, gitRoot),
     gitStatus: checkGitStatus(checkout, gitRunner, gitRoot),
   };

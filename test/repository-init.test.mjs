@@ -27,6 +27,9 @@ test('resume delegates exactly to Git owner and refuses mismatched owner or unre
  const report={pluginId:'fixture',checkout:'/tmp/tr-plugin-fixture',checks:{brainAndSsss:{ok:true},skills:{ok:true},projectDocs:{ok:true}}};
  assert.deepEqual(resumePrivateArgs(report,'fixture'),['git','provision-private','tr-plugin-fixture','--json']);
  assert.deepEqual(resumePrivateArgs(report,'fixture','a'.repeat(64)),['git','provision-private','tr-plugin-fixture','--apply','a'.repeat(64),'--json']);
+ const prefixReport={...report,pluginId:'x-api',checkout:'/tmp/tr-plugin-x'};
+ assert.deepEqual(resumePrivateArgs(prefixReport,'x-api'),['git','provision-private','tr-plugin-x','--json']);
+ assert.throws(()=>resumePrivateArgs({...report,checkout:'/tmp/tr-plugin-unrelated'},'fixture'),/name/);
  assert.throws(()=>resumePrivateArgs({...report,checkout:'/tmp/other'},'fixture'),/name/);
  assert.throws(()=>resumePrivateArgs({...report,checks:{}},'fixture'),/lifecycle/);
  assert.throws(()=>resumePrivateArgs(report,'fixture','bad'),/revision/);

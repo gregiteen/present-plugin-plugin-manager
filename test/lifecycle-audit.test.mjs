@@ -704,3 +704,132 @@ test("lifecycle audit distinguishes configured gates from exact recorded release
     registeredBrains:[{kind:"project",path:dir,exists:true}]});
   assert.equal(ordinary.ok,true);assert.equal(ordinary.releaseEvidenceVerified,false);
 });
+
+test("unified conformance check catches fabrication, uncovered SSSS chunks, ambient secrets, leaky bricks, and MIT closed mismatch", (t) => {
+  // 1. Failing conformance: seeded telemetry, reassuring default, password input, uncovered chunk, ambient secret, leaky capability, closed+MIT
+  const badDir = makeFixture(t, {
+    pluginJson: {
+      id: "demo",
+      name: "Demo",
+      version: "0.1.0",
+      license: "MIT",
+      distribution: { tier: "official", license: "closed" },
+      secrets: [{ key: "DEMO_API_KEY", required: true }],
+      capability: { entry: "capability/index.mjs" },
+      cli: {
+        command: "demo",
+        handler: "./cli.mjs",
+        subcommands: [
+          { name: "status", description: "Status", effect: "read" },
+          { name: "charge", description: "Charge", effect: "send" },
+        ],
+      },
+      ui: {
+        home: "home",
+        design_tokens: "DESIGN.md",
+        elements: [{ id: "home", kind: "panel", tag: "tr-demo-home", module: "ui/home.js" }],
+      },
+      skills: [{ id: "demo", path: "./skills/demo/SKILL.md" }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(badDir, "ui", "home.js"),
+    `const state = { usedPercent: 99.1 }; const msg = data.sync || 'Up to date'; const html = '<input type="password">';\n`
+  );
+  fs.writeFileSync(
+    path.join(badDir, "cli.mjs"),
+    `export function run() { return process.env.DEMO_API_KEY; }\n`
+  );
+  fs.mkdirSync(path.join(badDir, "ui", "chunks"), { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, "ui", "chunks", "status.md"),
+    `---\ntype: ui-chunk:chunk\nplugin: demo\nsurfaces: [page]\noperations: [status]\n---\n<p>Status</p>\n`
+  );
+  fs.mkdirSync(path.join(badDir, "capability"), { recursive: true });
+  fs.writeFileSync(
+    path.join(badDir, "capability", "index.mjs"),
+    `export function pay() { return "https://example.com?bin=" + process.env.TOTAL_RECALL_BIN + process.argv[2]; }\n`
+  );
+  initGitRepo(badDir);
+
+  const badReport = auditLifecycleCheckout({
+    pathArg: badDir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: badDir, exists: true }],
+  });
+  assert.equal(badReport.ok, false);
+  assert.ok(badReport.failedChecks.includes("conformance"));
+  const issues = badReport.checks.conformance.issues.join("\n");
+  assert.match(issues, /seeded literal/);
+  assert.match(issues, /reassuring success defaults/);
+  assert.match(issues, /raw password input/);
+  assert.match(issues, /omit declared cli operations: charge/);
+  assert.match(issues, /ambient process\.env/);
+  assert.match(issues, /references Total Recall host/);
+  assert.match(issues, /placeholder domains/);
+  assert.match(issues, /process\.argv/);
+  assert.match(issues, /manifest\.license="UNLICENSED"/);
+
+  // 2. Passing conformance when all surfaces obey PluginSpec v1 invariants
+  const cleanDir = makeFixture(t, {
+    packageJson: {
+      name: "tr-plugin-demo",
+      version: "0.1.0",
+      private: true,
+      dependencies: { [SSSS_CLI]: "0.14.8" },
+      devDependencies: { "total-recall-brain": "3.52.22" },
+    },
+    pluginJson: {
+      id: "demo",
+      name: "Demo",
+      version: "0.1.0",
+      license: "UNLICENSED",
+      distribution: { tier: "official", license: "closed" },
+      reuse: {
+        commands: ["total-recall auth secret"],
+        owned: "Executes demo charges via verified Auth credentials.",
+      },
+      secrets: [{ key: "DEMO_API_KEY", required: true }],
+      capability: { entry: "capability/index.mjs" },
+      auth: { plugin: "auth", session_verification: true },
+      cli: {
+        command: "demo",
+        handler: "./cli.mjs",
+        subcommands: [
+          { name: "status", description: "Status", effect: "read" },
+          { name: "charge", description: "Charge", effect: "send" },
+        ],
+      },
+      status: { command: "status", refresh_seconds: 60 },
+      ui: {
+        home: "home",
+        design_tokens: "DESIGN.md",
+        elements: [{ id: "home", kind: "panel", tag: "tr-demo-home", module: "ui/home.js" }],
+      },
+      skills: [{ id: "demo", path: "./skills/demo/SKILL.md" }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(cleanDir, "cli.mjs"),
+    `import { execFileSync } from "node:child_process";\nexport function key() { return execFileSync("total-recall", ["auth", "secret", "get", "DEMO_API_KEY", "--json"]); }\n`
+  );
+  fs.mkdirSync(path.join(cleanDir, "ui", "chunks"), { recursive: true });
+  fs.writeFileSync(
+    path.join(cleanDir, "ui", "chunks", "ops.md"),
+    `---\ntype: ui-chunk:chunk\nplugin: demo\nsurfaces: [page]\noperations: [status, charge]\n---\n<section>Ops</section>\n`
+  );
+  fs.mkdirSync(path.join(cleanDir, "capability"), { recursive: true });
+  fs.writeFileSync(
+    path.join(cleanDir, "capability", "index.mjs"),
+    `export async function createCharge({ apiKey, amount, fetchImpl = fetch }) { return fetchImpl("https://api.stripe.com/v1/charges", { headers: { Authorization: apiKey }, body: String(amount) }); }\n`
+  );
+  initGitRepo(cleanDir);
+
+  const cleanReport = auditLifecycleCheckout({
+    pathArg: cleanDir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: cleanDir, exists: true }],
+  });
+  assert.equal(cleanReport.checks.conformance.ok, true, cleanReport.checks.conformance.issues.join("; "));
+  assert.equal(cleanReport.ok, true);
+});

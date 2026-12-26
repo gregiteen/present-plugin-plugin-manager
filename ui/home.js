@@ -186,6 +186,22 @@ class PluginManagerHome extends HTMLElement {
     }
   }
 
+  async runVisibilityAudit() {
+    const res = await this.runAction('Visibility audit', 'audit-visibility', ['--all', '--json']);
+    if (res !== undefined) {
+      this._visAudit = typeof res === 'string' ? res : JSON.stringify(res, null, 2);
+      this.paint();
+    }
+  }
+
+  async runLifecycleAudit() {
+    const res = await this.runAction('Lifecycle audit', 'audit-lifecycle', ['--plugin', 'plugin-manager', '--json']);
+    if (res !== undefined) {
+      this._lifeAudit = typeof res === 'string' ? res : JSON.stringify(res, null, 2);
+      this.paint();
+    }
+  }
+
   installedPlugins() {
     const rows = Array.isArray(this._audit?.plugins) ? this._audit.plugins : [];
     const q = this._filter.trim().toLowerCase();
@@ -274,12 +290,16 @@ class PluginManagerHome extends HTMLElement {
       ]);
     } else {
       body = el('section', { class: 'panel' }, [
-        el('h2', { text: 'Skill Coverage & Dependency Audits' }),
+        el('h2', { text: 'Lifecycle, Visibility, Skill & Dependency Audits' }),
         el('div', { class: 'row' }, [
           el('button', { component: 'action-button', disabled: this._loading, text: 'Run Skill Audit', onclick: () => this.load() }),
+          el('button', { component: 'action-button', 'data-variant': 'quiet', disabled: this._loading, text: 'Run Visibility Audit', onclick: () => this.runVisibilityAudit() }),
+          el('button', { component: 'action-button', 'data-variant': 'quiet', disabled: this._loading, text: 'Run Lifecycle Audit', onclick: () => this.runLifecycleAudit() }),
           el('button', { component: 'action-button', 'data-variant': 'quiet', disabled: this._loading, text: 'Run Dependency Audit', onclick: () => this.runDependencyAudit() }),
         ]),
         audit ? el('pre', { component: 'detail-box', text: JSON.stringify(audit, null, 2) }) : null,
+        this._visAudit ? el('pre', { component: 'detail-box', text: this._visAudit }) : null,
+        this._lifeAudit ? el('pre', { component: 'detail-box', text: this._lifeAudit }) : null,
         this._depAudit ? el('pre', { component: 'detail-box', text: this._depAudit }) : null,
       ]);
     }

@@ -14,7 +14,7 @@ total-recall plugin-manager status --json
 
 Read the implemented-operation list, including `available` and `audit-skills`.
 
-[Local CLI screenshot](docs/projects/in-progress/PLUGIN_MANAGER_QUICKSTART/quickstart.png) · [Project tracker](docs/projects/in-progress/PLUGIN_MANAGER_QUICKSTART/PLUGIN_MANAGER_QUICKSTART_PROJECT_TRACKER.md)
+[Local CLI screenshot](docs/projects/in-progress/PLUGIN_MANAGER_QUICKSTART/quickstart.png) · [Project tracker](docs/projects/in-progress/PLUGIN_MANAGER_QUICKSTART/PLUGIN_MANAGER_QUICKSTART_PROJECT_TRACKER.md) · [On-Demand Plugin Standard (`PluginSpec v1`)](docs/ON_DEMAND_PLUGIN_STANDARD.md) · [Ecosystem Comparison & Open-Core Strategy](docs/ECOSYSTEM_COMPARISON_AND_STRATEGY.md)
 
 ### Practical workflow
 
