@@ -12,6 +12,7 @@ import { liveDependencyInventory } from "./dependency-inventory.mjs";
 import { finalizeDependency, migrateDependency } from "./dependency-migration.mjs";
 import { creationArgs, supportsManagedLifecycle, resumePrivateArgs } from "./repository-init.mjs";
 import { auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
+import { inspectAppBricks, scaffoldApp } from "./app-scaffold.mjs";
 import {
   auditAllPluginVisibilities,
   auditVisibilityCheckout,
@@ -324,8 +325,51 @@ function resumePrivate(args) {
     }
   }catch(error){return dependencyFailure(args,error);}
 }
+function runScaffoldApp(args) {
+  try {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        template: { type: "string" },
+        bricks: { type: "string", multiple: true },
+        dir: { type: "string" },
+        check: { type: "string" },
+      },
+    });
+    if (values.help) {
+      return console.log("Usage: total-recall plugin-manager scaffold-app <name> [--template ssss-app|nextjs|react|flask] [--bricks id1,id2] [--dir PATH] [--json]\n       total-recall plugin-manager scaffold-app --check <app-dir> [--json]");
+    }
+    if (values.check) {
+      const report = inspectAppBricks(values.check);
+      if (!report.ok && process.env.TR_PLUGIN_COMMAND_MODE !== "composable") process.exitCode = 1;
+      return dependencyResult(values, report, [
+        `App bricks (${report.app}): ${report.bricks.length} locked`,
+        ...report.bricks.map((b) => `  - ${b.id}@${b.lockedVersion}: ${b.status}`),
+      ]);
+    }
+    const appName = positionals[0];
+    if (!appName) throw new Error("Provide an app name (e.g. total-recall plugin-manager scaffold-app my-app --template nextjs --bricks stripe,tickets)");
+    const result = scaffoldApp({
+      name: appName,
+      template: values.template || "ssss-app",
+      targetDir: values.dir,
+      bricks: values.bricks || [],
+    });
+    return dependencyResult(values, result, [
+      `Scaffolded ${result.template} app "${result.app}" at ${result.dir}`,
+      `  Bricks vendored: ${result.bricks.map((b) => `${b.id}@${b.version}`).join(", ") || "none"}`,
+      `  Lockfile: ${result.lockfile}`,
+    ]);
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
 const IMPLEMENTED = {
   create: createManagedPlugin,
+  "scaffold-app": runScaffoldApp,
   "resume-private": resumePrivate,
   publish: publishManagedPlugin,
   "audit-skills": auditSkills,

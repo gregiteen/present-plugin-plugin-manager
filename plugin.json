@@ -269,6 +269,50 @@
         "output": "text"
       },
       {
+        "name": "scaffold-app",
+        "description": "Scaffold a standalone application (ssss-app, nextjs, react, flask) pre-composed with host-free capability bricks and bricks.lock.json, or check brick drift with --check",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "name",
+            "positional": true,
+            "type": "string",
+            "label": "App name (kebab-case)"
+          },
+          {
+            "name": "template",
+            "flag": "--template",
+            "type": "choice",
+            "options": [
+              "ssss-app",
+              "nextjs",
+              "react",
+              "flask"
+            ],
+            "label": "Application template"
+          },
+          {
+            "name": "bricks",
+            "flag": "--bricks",
+            "type": "string",
+            "label": "Comma-separated capability brick plugin IDs"
+          },
+          {
+            "name": "dir",
+            "flag": "--dir",
+            "type": "string",
+            "label": "Target directory"
+          },
+          {
+            "name": "check",
+            "flag": "--check",
+            "type": "string",
+            "label": "Check bricks.lock.json drift in an existing app directory"
+          }
+        ]
+      },
+      {
         "name": "audit-skills",
         "description": "Verify every installed plugin ships SKILL.md and manifest.skills",
         "effect": "read",

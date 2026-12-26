@@ -12,7 +12,7 @@ intents:
   - share publish monetize or license plugins
 surfaces: [page, right]
 panel: home
-operations: [available, peers, search, update, create, resume-private, install, remove, share, unshare, publish, monetize, license, vendor]
+operations: [available, peers, search, update, create, resume-private, install, remove, share, unshare, publish, monetize, license, vendor, scaffold-app]
 data:
   - "search:/results"
   - "update:/updated"
