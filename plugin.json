@@ -109,9 +109,65 @@
       },
       {
         "name": "search",
-        "description": "Search bundled and peer plugins",
+        "description": "Unified Model A semantic discovery across Installed, Bundled Core, Signed Official Catalog, GitHub topic:present-plugin community, and Mesh Peers (zero social-proof sorting)",
         "effect": "read",
-        "output": "json"
+        "output": "json",
+        "args": [
+          {
+            "name": "query",
+            "positional": true,
+            "type": "string",
+            "label": "Search terms matching id, name, description, use cases, tasks, commands, or skills"
+          },
+          {
+            "name": "tier",
+            "flag": "--tier",
+            "type": "choice",
+            "options": [
+              "core",
+              "open",
+              "commercial"
+            ],
+            "label": "Filter by distribution tier"
+          },
+          {
+            "name": "channel",
+            "flag": "--channel",
+            "type": "choice",
+            "options": [
+              "installed",
+              "bundled",
+              "official",
+              "community",
+              "peer"
+            ],
+            "label": "Filter by discovery channel"
+          },
+          {
+            "name": "useCase",
+            "flag": "--use-case",
+            "type": "string",
+            "label": "Filter by declared use case or topic"
+          },
+          {
+            "name": "bricksOnly",
+            "flag": "--bricks-only",
+            "type": "boolean",
+            "label": "Only show plugins with standalone capability/ bricks"
+          },
+          {
+            "name": "offline",
+            "flag": "--offline",
+            "type": "boolean",
+            "label": "Skip network channels (GitHub community and live mesh peers)"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable JSON output"
+          }
+        ]
       },
       {
         "name": "update",
@@ -246,9 +302,43 @@
       },
       {
         "name": "publish",
-        "description": "Verify tier/visibility compliance, publish an installed plugin to the Store, and generate a share link",
+        "description": "Model A zero-custody publish: verify audit-visibility and audit-lifecycle, preview or tag HEAD, and apply GitHub topic present-plugin for public repos (commercial private repos emit Official Catalog metadata only)",
         "effect": "write",
-        "output": "json"
+        "output": "json",
+        "terminal_only": true,
+        "timeout_ms": 180000,
+        "args": [
+          {
+            "name": "plugin",
+            "positional": true,
+            "type": "string",
+            "label": "Installed plugin ID"
+          },
+          {
+            "name": "path",
+            "flag": "--path",
+            "type": "string",
+            "label": "Plugin checkout path"
+          },
+          {
+            "name": "tag",
+            "flag": "--tag",
+            "type": "string",
+            "label": "Override semver release tag (default v<manifest.version>)"
+          },
+          {
+            "name": "apply",
+            "flag": "--apply",
+            "type": "string",
+            "label": "Reviewed 64-character SHA-256 preview revision"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable JSON output"
+          }
+        ]
       },
       {
         "name": "monetize",
@@ -309,6 +399,44 @@
             "flag": "--check",
             "type": "string",
             "label": "Check bricks.lock.json drift in an existing app directory"
+          }
+        ]
+      },
+      {
+        "name": "dev",
+        "description": "Start a loopback hot-reload preview server (1440px/768px/390px viewports, state fixtures, DESIGN.md CSS hot-swap) or run --check static Home UI audit",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "path",
+            "flag": "--path",
+            "type": "string",
+            "label": "Plugin checkout path"
+          },
+          {
+            "name": "plugin",
+            "flag": "--plugin",
+            "type": "string",
+            "label": "Installed plugin ID"
+          },
+          {
+            "name": "port",
+            "flag": "--port",
+            "type": "string",
+            "label": "Loopback port (default: ephemeral 127.0.0.1 port)"
+          },
+          {
+            "name": "check",
+            "flag": "--check",
+            "type": "boolean",
+            "label": "Run static Home UI and token check without starting the server"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable JSON output"
           }
         ]
       },

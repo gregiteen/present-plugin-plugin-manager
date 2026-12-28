@@ -1,6 +1,6 @@
 ---
 name: plugin-manager
-description: Autonomous plugin lifecycle manager for Total Recall plugins (create, install, update, refresh, info, library, vendor, audit-skills, and audit-lifecycle).
+description: Autonomous plugin lifecycle manager for Present plugins (create, scaffold-app, search, publish, dev, install, update, refresh, info, library, vendor, audit-skills, audit-visibility, set-visibility, and audit-lifecycle).
 repo_scoped: false
 metadata:
   version: "0.1.6"
@@ -49,8 +49,15 @@ The native Home is the primary product, not a secondary wrapper for CLI commands
 
 ## Commands
 - `total-recall plugin-manager status --json` — list implemented subcommands.
+- `total-recall plugin-manager create <id> [--tier core|commercial|community] [--archetype capability-app|service-connector|commercial-managed|bundled-core|brick-only|import-bridge] [--spec PATH] [--local-only] [--public]` — scaffold a new plugin from `PluginSpec v1` and the 6 canonical archetypes (Auth-backed GitHub REST provisioning; zero ambient `gh` CLI).
+- `total-recall plugin-manager scaffold-app <name> [--template ssss-app|nextjs|react|flask] [--bricks ID,...] [--check] [--json]` — scaffold a multi-brick standalone application with `bricks.lock.json` and inspect drift with `--check`.
+- `total-recall plugin-manager search [query] [--tier core|commercial|community] [--channel official|github|peer|installed] [--bricks-only] [--offline] [--json]` — unified 4-channel Model A discovery (Official Signed `iiiii` Catalog, client-direct GitHub `topic:present-plugin` with zero social-proof sorting and commit-SHA pinning hints, Mesh Peers, and Installed).
+- `total-recall plugin-manager publish <id> [--apply <revision>] [--json]` — fail-closed Model A publish gate (`audit-visibility` + `audit-lifecycle`); previews by default and requires `--apply <64-char-sha256>` to apply public `present-plugin` topic merge via Auth `github_token` (private commercial repos remain isolated).
+- `total-recall plugin-manager dev [--path PATH | --plugin ID] [--check] [--port PORT] [--json]` — loopback-only (`127.0.0.1`) hot-reload preview server with SSE reloads, `DESIGN.md` CSS token hot-swap, `1440px`/`768px`/`390px` viewport presets, 5 state fixtures, and static/DOM checks (`--check`).
 - `total-recall plugin-manager audit-skills --json` — verify all installed plugins declare `manifest.skills` and ship `SKILL.md`.
-- `total-recall plugin-manager audit-lifecycle [--path PATH | --plugin ID] [--json]` — audit a plugin checkout against the end-to-end lifecycle gates (`package.json` versions, `manifest.skills` + `SKILL.md`, registered project brain + SSSS, per-repo `docs/projects/` 5-doc Project Manager set, interactive Home UI, `origin` remote, and clean git status).
+- `total-recall plugin-manager audit-visibility [--plugin ID] [--json]` — enforce 3-tier open-core and commercial GitHub repository visibility policies and scan for money-maker IP and operator-PII leaks (CGNAT IPs, private mesh hostnames, operator paths).
+- `total-recall plugin-manager set-visibility <id> --visibility public|private [--apply <revision>] [--json]` — preview or apply GitHub repository visibility changes aligned with the plugin's declared tier.
+- `total-recall plugin-manager audit-lifecycle [--path PATH | --plugin ID] [--release-receipt UUID] [--json]` — audit a plugin checkout against the end-to-end lifecycle and conformance gates (`package.json` versions, `manifest.skills` + `SKILL.md`, registered project brain + SSSS, per-repo `docs/projects/` 5-doc Project Manager set, interactive Home UI, `origin` remote, and clean git status).
 - `total-recall plugin-manager dependency-audit --json` — read installed owner host versions, realpaths and shared targets.
 - `total-recall plugin-manager dependency-migrate --plugin ID --checkout ABSOLUTE_PATH --json` — preview one owner. Apply only during a quiesced maintenance window with `--apply --quiesced --shared-host APPROVED_REALPATH`. Retain the reported rollback directory.
-- `total-recall plugin-manager list|info|library|refresh|create|install|update|vendor` — delegates to `total-recall plugin <cmd>`.
+- `total-recall plugin-manager list|info|library|refresh|install|update|vendor` — delegates to `total-recall plugin <cmd>`.

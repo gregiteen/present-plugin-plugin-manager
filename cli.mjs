@@ -13,6 +13,9 @@ import { finalizeDependency, migrateDependency } from "./dependency-migration.mj
 import { creationArgs, supportsManagedLifecycle, resumePrivateArgs } from "./repository-init.mjs";
 import { auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
 import { inspectAppBricks, scaffoldApp } from "./app-scaffold.mjs";
+import { discoverUnifiedPlugins, formatDiscoveryReport } from "./discovery.mjs";
+import { formatPublishReport, publishModelAPlugin } from "./publish-model-a.mjs";
+import { auditPreviewStatic, createDevPreviewServer, resolvePreviewTarget } from "./dev-preview.mjs";
 import {
   auditAllPluginVisibilities,
   auditVisibilityCheckout,
@@ -23,7 +26,7 @@ import {
 
 const DELEGATED = [
   "list", "library", "chunks", "refresh", "info", "available", "peers",
-  "search", "update", "install", "remove", "share", "unshare",
+  "update", "install", "remove", "share", "unshare",
   "monetize", "license", "on", "off", "on-use",
   "vendor", "bricks", "copies", "replacements"
 ];
@@ -289,18 +292,63 @@ async function changeVisibility(args) {
   }
 }
 
+async function searchManagedPlugins(args) {
+  try {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        tier: { type: "string" },
+        channel: { type: "string" },
+        "use-case": { type: "string" },
+        "bricks-only": { type: "boolean" },
+        offline: { type: "boolean" },
+        store: { type: "boolean" },
+      },
+    });
+    if (values.help) {
+      return console.log("Usage: total-recall plugin-manager search [query...] [--tier core|open|commercial] [--channel installed|bundled|official|community|peer] [--use-case USE] [--bricks-only] [--offline] [--json]");
+    }
+    const query = positionals.join(" ").trim();
+    const report = await discoverUnifiedPlugins({
+      query,
+      tier: values.tier || null,
+      channel: values.channel || null,
+      useCase: values["use-case"] || null,
+      bricksOnly: Boolean(values["bricks-only"]),
+      offline: Boolean(values.offline),
+    });
+    return dependencyResult(values, report, formatDiscoveryReport(report));
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
 async function publishManagedPlugin(args) {
   try {
-    const targetId = args.find((a) => !a.startsWith("-"));
-    if (targetId) {
-      const visibility = await auditVisibilityCheckout({ pluginId: targetId, verifyRemote: true });
-      if (!visibility.ok) {
-        throw new Error(
-          `Refusing to publish "${targetId}" due to tier/visibility policy violation: ${visibility.issues.join("; ")}`
-        );
-      }
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        plugin: { type: "string" },
+        path: { type: "string" },
+        tag: { type: "string" },
+        apply: { type: "string" },
+      },
+    });
+    if (values.help) {
+      return console.log("Usage: total-recall plugin-manager publish [<plugin-id> | --plugin ID | --path PATH] [--tag vX.Y.Z] [--apply REVISION] [--json]");
     }
-    return delegateToCorePlugin("publish", args);
+    const pluginId = values.plugin || positionals[0] || undefined;
+    const result = await publishModelAPlugin({
+      pluginId,
+      pathArg: values.path,
+      tag: values.tag,
+      applyRevision: values.apply,
+    });
+    return dependencyResult(values, result, formatPublishReport(result));
   } catch (error) {
     return dependencyFailure(args, error);
   }
@@ -367,9 +415,75 @@ function runScaffoldApp(args) {
   }
 }
 
+async function runDevPreview(args) {
+  try {
+    const { values } = parseArgs({
+      args,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        path: { type: "string" },
+        plugin: { type: "string" },
+        port: { type: "string" },
+        check: { type: "boolean" },
+      },
+    });
+    if (values.help) {
+      return console.log("Usage: total-recall plugin-manager dev [--path PATH | --plugin ID] [--port N] [--check] [--json]");
+    }
+    if (values.check) {
+      const target = resolvePreviewTarget({ pathArg: values.path, pluginId: values.plugin });
+      const report = auditPreviewStatic(target.checkoutDir, target.manifest);
+      if (!report.ok && process.env.TR_PLUGIN_COMMAND_MODE !== "composable") process.exitCode = 1;
+      return dependencyResult(values, report, [
+        `Dev preview static check (${report.pluginId}): ${report.ok ? "PASS" : "FAIL"}`,
+        `  Module: ${report.moduleRel || "missing"} (<${report.tag || "none"}>) · Tokens: ${report.tokenCount} · Chunks: ${report.chunkCount}`,
+        ...report.issues.map((i) => `  [FAIL] ${i}`),
+        ...report.warnings.map((w) => `  [WARN] ${w}`),
+      ]);
+    }
+    const port = values.port ? Number(values.port) : 0;
+    if (Number.isNaN(port) || port < 0 || port > 65535) {
+      throw new Error(`Invalid --port "${values.port}". Expected 0-65535.`);
+    }
+    const instance = await createDevPreviewServer({
+      pathArg: values.path,
+      pluginId: values.plugin,
+      port,
+      watch: true,
+    });
+    const summary = {
+      ok: true,
+      pluginId: instance.pluginId,
+      checkoutDir: instance.checkoutDir,
+      url: instance.url,
+      port: instance.port,
+      staticAudit: instance.staticAudit,
+    };
+    if (values.json) {
+      console.log(JSON.stringify(summary, null, 2));
+    } else {
+      console.log(`Plugin Manager dev preview for "${instance.pluginId}"`);
+      console.log(`  URL: ${instance.url}`);
+      console.log(`  Checkout: ${instance.checkoutDir}`);
+      console.log(`  Static check: ${instance.staticAudit.ok ? "OK" : `${instance.staticAudit.issues.length} issue(s)`}`);
+      console.log("  Press Ctrl+C to stop.");
+    }
+    const shutdown = async () => {
+      await instance.close();
+      process.exit(0);
+    };
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
 const IMPLEMENTED = {
   create: createManagedPlugin,
+  search: searchManagedPlugins,
   "scaffold-app": runScaffoldApp,
+  dev: runDevPreview,
   "resume-private": resumePrivate,
   publish: publishManagedPlugin,
   "audit-skills": auditSkills,

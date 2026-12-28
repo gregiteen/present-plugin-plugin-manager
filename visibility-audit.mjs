@@ -292,9 +292,32 @@ const OPERATOR_SCAN_TEXT_EXTS = new Set([
   ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".json", ".md", ".txt", ".sh", ".yaml", ".yml", ".toml", ".html", ".css",
 ]);
 const GENERIC_HOME_USERS = new Set(["user", "users", "you", "yourname", "example", "demo", "alice", "bob", "runner", "ci", "root", "ubuntu", "node", "app"]);
-const CGNAT_MESH_IP_RE = new RegExp("\\b100\\." + "64\\.\\d{1,3}\\.\\d{1,3}\\b");
-const PRIVATE_MESH_HOST_RE = /\b[a-z0-9-]+\.mesh\.[a-z0-9.-]+\b/i;
+const CGNAT_MESH_IP_RE = new RegExp("\\b100\\." + "64\\.(\\d{1,3})\\.(\\d{1,3})\\b(?!\\/(?:10|16|24|32)\\b)", "g");
+const PRIVATE_MESH_HOST_RE = /\b[a-z0-9-]+\.mesh\.([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:app|com|io|net|org|dev|ai|co|cloud|me|sh|xyz|tech|systems|internal|lan|home|arpa|local))\b/gi;
+const EXAMPLE_MESH_DOMAINS = new Set(["example.org", "example.com", "example.net", "example.test", "example.invalid", "localhost.localdomain"]);
 const PERSONAL_HOME_PATH_RE = /\/(?:Users|home)\/([A-Za-z][A-Za-z0-9._-]{2,31})\//g;
+
+function hasSpecificCgnatIp(content) {
+  for (const match of content.matchAll(CGNAT_MESH_IP_RE)) {
+    const third = Number(match[1]);
+    const fourth = Number(match[2]);
+    // Ignore RFC 6598 network address 100.64.0.0 when cited as range documentation.
+    if (third === 0 && fourth === 0) continue;
+    return true;
+  }
+  return false;
+}
+
+function hasPrivateMeshHostname(content) {
+  for (const match of content.matchAll(PRIVATE_MESH_HOST_RE)) {
+    const suffix = match[1].toLowerCase();
+    if (EXAMPLE_MESH_DOMAINS.has(suffix) || suffix.endsWith(".example.org") || suffix.endsWith(".example.com") || suffix.endsWith(".example.net")) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
 
 export function scanOperatorHardcoding(checkout, {
   gitRunner = defaultGitRunner,
@@ -342,10 +365,10 @@ export function scanOperatorHardcoding(checkout, {
       continue;
     }
     scanned++;
-    if (CGNAT_MESH_IP_RE.test(content)) {
+    if (hasSpecificCgnatIp(content)) {
       findings.push(`${rel}: contains hardcoded mesh CGNAT IP literal`);
     }
-    if (PRIVATE_MESH_HOST_RE.test(content)) {
+    if (hasPrivateMeshHostname(content)) {
       findings.push(`${rel}: contains hardcoded private mesh hostname`);
     }
     for (const match of content.matchAll(PERSONAL_HOME_PATH_RE)) {

@@ -12,7 +12,7 @@ intents:
   - audit and migrate shared plugin dependencies
 surfaces: [page, right]
 panel: home
-operations: [audit-skills, audit-lifecycle, audit-visibility, set-visibility, dependency-audit, dependency-migrate, dependency-finalize]
+operations: [dev, audit-skills, audit-lifecycle, audit-visibility, set-visibility, dependency-audit, dependency-migrate, dependency-finalize]
 data:
   - "audit-skills:/compliant"
   - "audit-skills:/total"

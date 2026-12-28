@@ -266,7 +266,7 @@ test("scanOperatorHardcoding flags mesh IPs, private hostnames, personal paths, 
   fs.mkdirSync(path.join(leakyDir, "skills", "start"), { recursive: true });
   fs.writeFileSync(
     path.join(leakyDir, "skills", "start", "SKILL.md"),
-    "Cloud is at 100.64.0.1:3900 (cloud.mesh.example.internal) and /Users/operatorperson/github\n"
+    "Cloud is at 100.64.0.1:3900 (cloud.mesh.corp.internal) and /Users/operatorperson/github\n"
   );
   fs.mkdirSync(path.join(leakyDir, "docs", "projects", "in-progress", "DEMO"), { recursive: true });
   fs.writeFileSync(path.join(leakyDir, "docs", "projects", "in-progress", "DEMO", "DEMO_AUDIT.md"), "# Audit\n");
@@ -278,6 +278,18 @@ test("scanOperatorHardcoding flags mesh IPs, private hostnames, personal paths, 
   assert.ok(scan.findings.some((f) => f.includes("private mesh hostname")));
   assert.ok(scan.findings.some((f) => f.includes("operator home path")));
   assert.ok(scan.findings.some((f) => f.includes("docs/projects/")));
+
+  // Verify RFC 6598 CIDR ranges, RFC 2606 example domains, and JS property accesses do not false-positive.
+  const cleanDir = makePluginRepo(t, {
+    manifest: { id: "clean-mesh-doc", license: "MIT" },
+  });
+  fs.writeFileSync(
+    path.join(cleanDir, "notes.mjs"),
+    "// Mesh uses CGNAT 100.64.0.0/10 and example box.mesh.example.org\nexport const x = (m) => m.mesh.provides;\n"
+  );
+  execFileSync("git", ["-C", cleanDir, "add", "-A"], { stdio: "ignore" });
+  const cleanScan = scanOperatorHardcoding(cleanDir, { isPublicRepo: true });
+  assert.equal(cleanScan.ok, true, `unexpected findings: ${cleanScan.findings.join("; ")}`);
 
   await assert.rejects(
     () => setPluginVisibility({
