@@ -24,6 +24,9 @@ dist/
 reports/
 .DS_Store
 
+# Internal Project Manager records (public-repo firewall: keep local, never track in public repos)
+docs/projects/
+
 # Total Recall brain state (machine-local: holds a live PAT)
 .agent/skills/total-recall/config/brain.json
 .agent/skills/total-recall/config/brain.json.bak-*
