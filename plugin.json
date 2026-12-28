@@ -383,6 +383,18 @@
             "label": "Application template"
           },
           {
+            "name": "target",
+            "flag": "--target",
+            "type": "choice",
+            "options": [
+              "ssss-app",
+              "nextjs",
+              "react",
+              "flask"
+            ],
+            "label": "Application target template alias"
+          },
+          {
             "name": "bricks",
             "flag": "--bricks",
             "type": "string",
@@ -398,7 +410,13 @@
             "name": "check",
             "flag": "--check",
             "type": "string",
-            "label": "Check bricks.lock.json drift in an existing app directory"
+            "label": "Check bricks.lock.json drift and local tamper integrity in an existing app directory"
+          },
+          {
+            "name": "upgrade",
+            "flag": "--upgrade",
+            "type": "string",
+            "label": "Re-vendor and upgrade locked capability bricks in an existing app directory"
           }
         ]
       },

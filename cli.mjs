@@ -12,7 +12,7 @@ import { liveDependencyInventory } from "./dependency-inventory.mjs";
 import { finalizeDependency, migrateDependency } from "./dependency-migration.mjs";
 import { creationArgs, supportsManagedLifecycle, resumePrivateArgs } from "./repository-init.mjs";
 import { auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
-import { inspectAppBricks, scaffoldApp } from "./app-scaffold.mjs";
+import { inspectAppBricks, scaffoldApp, upgradeAppBricks } from "./app-scaffold.mjs";
 import { discoverUnifiedPlugins, formatDiscoveryReport } from "./discovery.mjs";
 import { formatPublishReport, publishModelAPlugin } from "./publish-model-a.mjs";
 import { auditPreviewStatic, createDevPreviewServer, resolvePreviewTarget } from "./dev-preview.mjs";
@@ -381,13 +381,15 @@ function runScaffoldApp(args) {
       options: {
         ...DEPENDENCY_OPTIONS,
         template: { type: "string" },
+        target: { type: "string" },
         bricks: { type: "string", multiple: true },
         dir: { type: "string" },
         check: { type: "string" },
+        upgrade: { type: "string" },
       },
     });
     if (values.help) {
-      return console.log("Usage: total-recall plugin-manager scaffold-app <name> [--template ssss-app|nextjs|react|flask] [--bricks id1,id2] [--dir PATH] [--json]\n       total-recall plugin-manager scaffold-app --check <app-dir> [--json]");
+      return console.log("Usage: total-recall plugin-manager scaffold-app <name> [--template|--target ssss-app|nextjs|react|flask] [--bricks id1,id2] [--dir PATH] [--json]\n       total-recall plugin-manager scaffold-app --check <app-dir> [--json]\n       total-recall plugin-manager scaffold-app --upgrade <app-dir> [--bricks id1,id2] [--json]");
     }
     if (values.check) {
       const report = inspectAppBricks(values.check);
@@ -397,11 +399,21 @@ function runScaffoldApp(args) {
         ...report.bricks.map((b) => `  - ${b.id}@${b.lockedVersion}: ${b.status}`),
       ]);
     }
+    if (values.upgrade) {
+      const upgraded = upgradeAppBricks(values.upgrade, { bricks: values.bricks || [] });
+      return dependencyResult(values, upgraded, [
+        `Upgraded ${upgraded.bricks.length} brick(s) in "${upgraded.app}" at ${upgraded.dir}`,
+        `  Bricks locked: ${upgraded.bricks.map((b) => `${b.id}@${b.version}`).join(", ") || "none"}`,
+      ]);
+    }
     const appName = positionals[0];
     if (!appName) throw new Error("Provide an app name (e.g. total-recall plugin-manager scaffold-app my-app --template nextjs --bricks stripe,tickets)");
+    if (values.template && values.target && values.template !== values.target) {
+      throw new Error(`Conflicting --template "${values.template}" and --target "${values.target}"`);
+    }
     const result = scaffoldApp({
       name: appName,
-      template: values.template || "ssss-app",
+      template: values.template || values.target || "ssss-app",
       targetDir: values.dir,
       bricks: values.bricks || [],
     });

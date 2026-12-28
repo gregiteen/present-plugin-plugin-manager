@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { APP_TEMPLATES, inspectAppBricks, parseBrickIds, scaffoldApp } from "../app-scaffold.mjs";
+import { APP_TEMPLATES, inspectAppBricks, parseBrickIds, scaffoldApp, upgradeAppBricks } from "../app-scaffold.mjs";
 
 function makeBrickPlugin(t, id, version = "1.0.0", body = "export function ping() { return 'pong'; }\n") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `tr-brick-${id}-`));
@@ -75,11 +75,31 @@ test("scaffoldApp composes an ssss-app with multiple host-free capability bricks
   assert.equal(cleanStatus.ok, true);
   assert.equal(cleanStatus.bricks[0].status, "current");
 
+  // Negative control: mutating 1 byte in local bricks/ fails --check with local-modified
+  fs.writeFileSync(path.join(res.dir, "bricks", "tickets", "index.mjs"), "export function ping() { return 'tampered'; }\n");
+  const tamperedStatus = inspectAppBricks(res.dir, { installedPlugins: [stripe, tickets], registeredBrains: [] });
+  assert.equal(tamperedStatus.ok, false);
+  assert.equal(tamperedStatus.bricks.find((b) => b.id === "tickets").status, "local-modified");
+
+  // Day-2 upgrade restores clean vendored state and locks upstream v2
+  stripe.version = "0.2.2";
+  fs.writeFileSync(
+    path.join(stripe.dir, "plugin.json"),
+    JSON.stringify({
+      id: "stripe",
+      name: "stripe",
+      version: "0.2.2",
+      description: "stripe brick",
+      capability: { entry: "capability/index.mjs", exports: ["ping"] },
+    }, null, 2)
+  );
   fs.writeFileSync(path.join(stripe.dir, "capability", "index.mjs"), "export function ping() { return 'pong-v2'; }\n");
-  const driftStatus = inspectAppBricks(res.dir, { installedPlugins: [stripe, tickets], registeredBrains: [] });
-  assert.equal(driftStatus.ok, false);
-  assert.equal(driftStatus.bricks.find((b) => b.id === "stripe").status, "update-available");
-  assert.equal(driftStatus.bricks.find((b) => b.id === "tickets").status, "current");
+  const upgraded = upgradeAppBricks(res.dir, { installedPlugins: [stripe, tickets], registeredBrains: [] });
+  assert.equal(upgraded.ok, true);
+  const postUpgradeStatus = inspectAppBricks(res.dir, { installedPlugins: [stripe, tickets], registeredBrains: [] });
+  assert.equal(postUpgradeStatus.ok, true);
+  assert.equal(postUpgradeStatus.bricks.find((b) => b.id === "stripe").lockedVersion, "0.2.2");
+  assert.equal(postUpgradeStatus.bricks.find((b) => b.id === "tickets").status, "current");
 });
 
 test("scaffoldApp supports nextjs, react, and flask templates and fails cleanly when a plugin lacks capability/", (t) => {
@@ -88,6 +108,10 @@ test("scaffoldApp supports nextjs, react, and flask templates and fails cleanly 
 
   const nextRes = scaffoldApp({ name: "web-next", template: "nextjs", targetDir: path.join(workDir, "web-next"), installedPlugins: [], registeredBrains: [] });
   assert.ok(fs.existsSync(path.join(nextRes.dir, "app", "page.jsx")));
+  assert.ok(fs.existsSync(path.join(nextRes.dir, "proxy.mjs")));
+  const nextPkg = JSON.parse(fs.readFileSync(path.join(nextRes.dir, "package.json"), "utf8"));
+  assert.equal(nextPkg.dependencies.next, "^16.1.0");
+  assert.equal(nextPkg.engines.node, ">=22.0.0");
 
   const reactRes = scaffoldApp({ name: "web-react", template: "react", targetDir: path.join(workDir, "web-react"), installedPlugins: [], registeredBrains: [] });
   assert.ok(fs.existsSync(path.join(reactRes.dir, "src", "App.jsx")));

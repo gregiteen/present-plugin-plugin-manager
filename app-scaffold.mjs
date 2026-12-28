@@ -37,9 +37,10 @@ function collectFilesSorted(rootDir, currentDir = rootDir, out = []) {
   return out;
 }
 
-export function hashDirectory(rootDir) {
+export function hashDirectory(rootDir, { exclude = null } = {}) {
   const hash = createHash("sha256");
-  const files = collectFilesSorted(rootDir);
+  const excludeSet = exclude instanceof Set ? exclude : null;
+  const files = collectFilesSorted(rootDir).filter((rel) => !excludeSet || !excludeSet.has(rel));
   for (const rel of files) {
     hash.update(`${rel}\0`);
     hash.update(fs.readFileSync(path.join(rootDir, rel)));
@@ -180,13 +181,16 @@ function writeTemplateFiles(appDir, { name, template, vendoredBricks }) {
         version: "0.1.0",
         private: true,
         type: "module",
+        engines: {
+          node: ">=22.0.0",
+        },
         scripts: {
           dev: "next dev",
           build: "next build",
           start: "next start",
         },
         dependencies: {
-          next: "^15.0.0",
+          next: "^16.1.0",
           react: "^19.0.0",
           "react-dom": "^19.0.0",
         },
@@ -201,13 +205,18 @@ function writeTemplateFiles(appDir, { name, template, vendoredBricks }) {
       "utf8"
     );
     fs.writeFileSync(
+      path.join(appDir, "proxy.mjs"),
+      `import { NextResponse } from "next/server";\n\nexport function proxy() {\n  return NextResponse.next();\n}\n\nexport const config = {\n  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],\n};\n`,
+      "utf8"
+    );
+    fs.writeFileSync(
       path.join(appDir, "app", "layout.jsx"),
       `export const metadata = { title: ${JSON.stringify(title)} };\nexport default function RootLayout({ children }) {\n  return <html lang="en"><body>{children}</body></html>;\n}\n`,
       "utf8"
     );
     fs.writeFileSync(
       path.join(appDir, "app", "page.jsx"),
-      `import { bricks } from "../lib/bricks.mjs";\n\nexport default function Page() {\n  const names = Object.keys(bricks);\n  return (\n    <main>\n      <h1>${title}</h1>\n      <p>Vendored Total Recall capability bricks: {names.join(", ") || "none"}</p>\n    </main>\n  );\n}\n`,
+      `import { bricks } from "../lib/bricks.mjs";\n\nexport default async function Page() {\n  const names = Object.keys(bricks);\n  return (\n    <main>\n      <h1>${title}</h1>\n      <p>Vendored Present capability bricks: {names.join(", ") || "none"}</p>\n    </main>\n  );\n}\n`,
       "utf8"
     );
   } else if (template === "react") {
@@ -320,10 +329,11 @@ export function scaffoldApp({
     for (const brick of resolvedBricks) {
       const dstBrickDir = path.join(bricksRoot, brick.id);
       const files = copyCapabilityDir(brick.capDir, dstBrickDir);
-      if (brick.brickDoc) {
+      if (brick.brickDoc && !fs.existsSync(path.join(dstBrickDir, "BRICK.md"))) {
         fs.copyFileSync(brick.brickDoc, path.join(dstBrickDir, "BRICK.md"));
       }
       const { sha256 } = hashDirectory(brick.capDir);
+      const { sha256: localSha256 } = hashDirectory(dstBrickDir);
       vendoredBricks.push({
         id: brick.id,
         version: brick.version,
@@ -331,6 +341,7 @@ export function scaffoldApp({
         exports: brick.exports,
         files,
         sha256,
+        localSha256,
         vendoredAt: new Date().toISOString(),
       });
     }
@@ -344,11 +355,12 @@ export function scaffoldApp({
       app: cleanName,
       template,
       generatedAt: new Date().toISOString(),
-      bricks: vendoredBricks.map(({ id, version, entryInBrick, sha256, vendoredAt }) => ({
+      bricks: vendoredBricks.map(({ id, version, entryInBrick, sha256, localSha256, vendoredAt }) => ({
         id,
         version,
         entry: `bricks/${id}/${entryInBrick}`,
         sha256,
+        localSha256,
         vendoredAt,
       })),
     };
@@ -384,6 +396,17 @@ export function inspectAppBricks(appDir, { installedPlugins, registeredBrains, p
   const statuses = entries.map((entry) => {
     const localDir = path.join(resolvedDir, "bricks", entry.id);
     const localExists = Boolean(safeStat(localDir)?.isDirectory());
+    let localSha256 = null;
+    let localClean = false;
+    if (localExists) {
+      localSha256 = hashDirectory(localDir).sha256;
+      if (typeof entry.localSha256 === "string" && entry.localSha256) {
+        localClean = localSha256 === entry.localSha256;
+      } else {
+        const withoutExternalDoc = hashDirectory(localDir, { exclude: new Set(["BRICK.md"]) }).sha256;
+        localClean = localSha256 === entry.sha256 || withoutExternalDoc === entry.sha256;
+      }
+    }
     let upstream = null;
     let status = "missing-local";
     try {
@@ -391,16 +414,20 @@ export function inspectAppBricks(appDir, { installedPlugins, registeredBrains, p
       const currentHash = hashDirectory(src.capDir).sha256;
       upstream = { version: src.version, sha256: currentHash };
       if (!localExists) status = "missing-local";
+      else if (!localClean) status = "local-modified";
       else if (currentHash === entry.sha256) status = "current";
       else status = "update-available";
     } catch (error) {
-      status = localExists ? "upstream-unavailable" : "missing-local";
+      if (!localExists) status = "missing-local";
+      else if (!localClean) status = "local-modified";
+      else status = "upstream-unavailable";
       upstream = { error: error.message };
     }
     return {
       id: entry.id,
       lockedVersion: entry.version,
       lockedSha256: entry.sha256,
+      localSha256,
       status,
       upstream,
     };
@@ -413,4 +440,76 @@ export function inspectAppBricks(appDir, { installedPlugins, registeredBrains, p
     dir: resolvedDir,
     bricks: statuses,
   };
+}
+
+export function upgradeAppBricks(appDir, { bricks: extraBricks = [], installedPlugins, registeredBrains, pluginsDir } = {}) {
+  const resolvedDir = path.resolve(appDir);
+  const lockPath = path.join(resolvedDir, "bricks.lock.json");
+  if (!safeStat(lockPath)?.isFile()) {
+    throw new Error(`No bricks.lock.json found at ${resolvedDir}`);
+  }
+  const lock = readJson(lockPath);
+  const existingIds = Array.isArray(lock?.bricks) ? lock.bricks.map((b) => b.id) : [];
+  const mergedIds = parseBrickIds([...existingIds, ...parseBrickIds(extraBricks)]);
+  const resolvedBricks = mergedIds.map((id) =>
+    resolveBrickSource(id, { installedPlugins, registeredBrains, pluginsDir })
+  );
+
+  const stageBricks = fs.mkdtempSync(path.join(resolvedDir, ".tr-bricks-upgrade-"));
+  try {
+    const vendoredBricks = [];
+    for (const brick of resolvedBricks) {
+      const dstBrickDir = path.join(stageBricks, brick.id);
+      copyCapabilityDir(brick.capDir, dstBrickDir);
+      if (brick.brickDoc && !fs.existsSync(path.join(dstBrickDir, "BRICK.md"))) {
+        fs.copyFileSync(brick.brickDoc, path.join(dstBrickDir, "BRICK.md"));
+      }
+      const { sha256 } = hashDirectory(brick.capDir);
+      const { sha256: localSha256 } = hashDirectory(dstBrickDir);
+      vendoredBricks.push({
+        id: brick.id,
+        version: brick.version,
+        entryInBrick: brick.entryInBrick,
+        sha256,
+        localSha256,
+        vendoredAt: new Date().toISOString(),
+      });
+    }
+    if (lock.template !== "flask") {
+      fs.writeFileSync(path.join(stageBricks, "index.mjs"), buildJsBricksBarrel(vendoredBricks), "utf8");
+    }
+    const nextLock = {
+      schemaVersion: 1,
+      app: lock.app || path.basename(resolvedDir),
+      template: lock.template || "ssss-app",
+      generatedAt: new Date().toISOString(),
+      bricks: vendoredBricks.map(({ id, version, entryInBrick, sha256, localSha256, vendoredAt }) => ({
+        id,
+        version,
+        entry: `bricks/${id}/${entryInBrick}`,
+        sha256,
+        localSha256,
+        vendoredAt,
+      })),
+    };
+
+    const dstBricksRoot = path.join(resolvedDir, "bricks");
+    const backupBricks = fs.existsSync(dstBricksRoot) ? `${stageBricks}.prev` : null;
+    if (backupBricks) fs.renameSync(dstBricksRoot, backupBricks);
+    fs.renameSync(stageBricks, dstBricksRoot);
+    fs.writeFileSync(lockPath, JSON.stringify(nextLock, null, 2) + "\n", "utf8");
+    if (backupBricks) fs.rmSync(backupBricks, { recursive: true, force: true });
+
+    return {
+      ok: true,
+      app: nextLock.app,
+      template: nextLock.template,
+      dir: resolvedDir,
+      lockfile: lockPath,
+      bricks: nextLock.bricks,
+    };
+  } catch (error) {
+    fs.rmSync(stageBricks, { recursive: true, force: true });
+    throw error;
+  }
 }

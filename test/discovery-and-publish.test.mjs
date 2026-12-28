@@ -160,7 +160,12 @@ test("publishModelAPlugin previews and applies GitHub topic present-plugin for p
     policy: { tierPolicy: "open" },
     manifest: { id: "weather", name: "Weather", version: "1.2.0", description: "Forecasts", use_cases: ["personal"] },
   });
-  const mockLife = () => ({ ok: true, checks: {} });
+  const mockLife = (opts = {}) => {
+    if (opts.pathArg !== undefined && opts.pluginId !== undefined) {
+      throw new Error("Specify either --path or --plugin, not both");
+    }
+    return { ok: true, checks: {} };
+  };
 
   const preview = await publishModelAPlugin({
     pluginId: "weather",
@@ -222,7 +227,12 @@ test("publishModelAPlugin keeps commercial private repos off public topics and e
     policy: { tierPolicy: "closed" },
     manifest: { id: "domains", name: "Domains", version: "0.5.0", description: "DNS & Mail", use_cases: ["business"] },
   });
-  const mockLife = () => ({ ok: true, checks: {} });
+  const mockLife = (opts = {}) => {
+    if (opts.pathArg !== undefined && opts.pluginId !== undefined) {
+      throw new Error("Specify either --path or --plugin, not both");
+    }
+    return { ok: true, checks: {} };
+  };
 
   const preview = await publishModelAPlugin({
     pluginId: "domains",

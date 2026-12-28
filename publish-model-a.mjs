@@ -169,7 +169,12 @@ export async function publishModelAPlugin({
     );
   }
 
-  const lifecycle = auditLifecycle({ pluginId: visibility.pluginId || pluginId, pathArg: visibility.checkout || pathArg });
+  const resolvedCheckout = visibility.checkout || pathArg;
+  const lifecycle = auditLifecycle(
+    resolvedCheckout
+      ? { pathArg: resolvedCheckout }
+      : { pluginId: visibility.pluginId || pluginId }
+  );
   if (!lifecycle.ok) {
     const failedChecks = Object.entries(lifecycle.checks || {})
       .filter(([, c]) => c && c.ok === false)
