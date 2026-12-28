@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { auditLifecycleCheckout } from "./lifecycle-audit.mjs";
 import { auditVisibilityCheckout, parseGithubRepoSlug } from "./visibility-audit.mjs";
 
@@ -185,7 +187,15 @@ export async function publishModelAPlugin({
   }
 
   const checkout = visibility.checkout;
-  const manifest = visibility.manifest || {};
+  let manifest = visibility.manifest;
+  if (!manifest && checkout) {
+    try {
+      manifest = JSON.parse(fs.readFileSync(path.join(checkout, "plugin.json"), "utf8"));
+    } catch {
+      manifest = {};
+    }
+  }
+  manifest = manifest || {};
   const id = visibility.pluginId || manifest.id || pluginId;
   const version = String(manifest.version || "").trim();
   const releaseTag = String(tag || (version ? `v${version}` : "")).trim();
@@ -205,13 +215,15 @@ export async function publishModelAPlugin({
     throw new Error(`Unable to resolve GitHub origin repository for "${id}"`);
   }
 
-  const isClosed = visibility.policy?.tierPolicy === "closed";
-  if (isClosed && visibility.remoteVisibility !== "private") {
+  const tierPolicy = visibility.tierPolicy || visibility.policy?.tierPolicy || "open";
+  const remoteVisibility = visibility.actualVisibility ?? visibility.remoteVisibility ?? null;
+  const isClosed = tierPolicy === "closed";
+  if (isClosed && remoteVisibility !== "private") {
     throw new Error(`Refusing to publish commercial plugin "${id}": remote repository must be private`);
   }
-  if (!isClosed && visibility.remoteVisibility !== "public") {
+  if (!isClosed && remoteVisibility !== "public") {
     throw new Error(
-      `Refusing to publish "${id}" to public GitHub topic discovery while repository ${slug.slug} is "${visibility.remoteVisibility}". Make it public first via set-visibility --visibility public.`
+      `Refusing to publish "${id}" to public GitHub topic discovery while repository ${slug.slug} is "${remoteVisibility}". Make it public first via set-visibility --visibility public.`
     );
   }
 
@@ -223,8 +235,8 @@ export async function publishModelAPlugin({
     name: String(manifest.name || id),
     version,
     description: String(manifest.description || ""),
-    tier: isClosed ? "commercial" : (visibility.policy?.tierPolicy === "core" ? "core" : "open"),
-    bundled: visibility.policy?.tierPolicy === "core",
+    tier: isClosed ? "commercial" : (tierPolicy === "core" ? "core" : "open"),
+    bundled: tierPolicy === "core",
     repo: `https://github.com/${slug.slug}`,
     commit,
     use_cases: Array.isArray(manifest.use_cases) ? manifest.use_cases.map(String) : [],
@@ -234,8 +246,8 @@ export async function publishModelAPlugin({
     pluginId: id,
     checkout,
     repository: slug.slug,
-    remoteVisibility: visibility.remoteVisibility,
-    tierPolicy: visibility.policy?.tierPolicy || "open",
+    remoteVisibility,
+    tierPolicy,
     mode,
     releaseTag,
     commit,

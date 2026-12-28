@@ -278,3 +278,45 @@ test("publishModelAPlugin blocks when visibility or lifecycle audit fails", asyn
     /lifecycle gate failure/
   );
 });
+
+test("publishModelAPlugin accepts real auditVisibilityCheckout schema (actualVisibility, tierPolicy, disk plugin.json)", async () => {
+  const tmpCheckout = fs.mkdtempSync(path.join(os.tmpdir(), "tr-pm-publish-real-vis-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpCheckout, "plugin.json"),
+      JSON.stringify({ id: "wifi", name: "Wi-Fi", version: "0.1.10", description: "Wireless telemetry", use_cases: ["networking"] })
+    );
+    const sha = "c".repeat(40);
+    const preview = await publishModelAPlugin({
+      pluginId: "wifi",
+      auditVisibility: async () => ({
+        ok: true,
+        pluginId: "wifi",
+        checkout: tmpCheckout,
+        tierPolicy: "core",
+        expectedVisibility: "public",
+        actualVisibility: "public",
+        remoteVerified: true,
+        issues: [],
+      }),
+      auditLifecycle: (opts = {}) => {
+        assert.equal(opts.pathArg, tmpCheckout);
+        assert.equal(opts.pluginId, undefined);
+        return { ok: true, checks: {} };
+      },
+      gitRunner: (_dir, args) => {
+        if (args[0] === "rev-parse" && args[1] === "HEAD") return { ok: true, stdout: `${sha}\n` };
+        if (args[0] === "remote") return { ok: true, stdout: "https://github.com/gregiteen/tr-plugin-wifi.git\n" };
+        return { ok: true, stdout: "" };
+      },
+    });
+    assert.equal(preview.ok, true);
+    assert.equal(preview.releaseTag, "v0.1.10");
+    assert.equal(preview.remoteVisibility, "public");
+    assert.equal(preview.tierPolicy, "core");
+    assert.equal(preview.catalogEntry.bundled, true);
+    assert.equal(preview.catalogEntry.tier, "core");
+  } finally {
+    fs.rmSync(tmpCheckout, { recursive: true, force: true });
+  }
+});
