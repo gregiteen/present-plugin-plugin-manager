@@ -17,6 +17,12 @@ import { discoverUnifiedPlugins, formatDiscoveryReport } from "./discovery.mjs";
 import { formatPublishReport, publishModelAPlugin } from "./publish-model-a.mjs";
 import { auditPreviewStatic, createDevPreviewServer, resolvePreviewTarget } from "./dev-preview.mjs";
 import {
+  getWorkflowHome,
+  listWorkflowHomes,
+  removeWorkflowHome,
+  upsertWorkflowHome,
+} from "./workflow-homes.mjs";
+import {
   auditAllPluginVisibilities,
   auditVisibilityCheckout,
   formatVisibilityReport,
@@ -491,8 +497,89 @@ async function runDevPreview(args) {
   }
 }
 
+function runWorkflowHome(args) {
+  try {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: {
+        ...DEPENDENCY_OPTIONS,
+        id: { type: "string" },
+        name: { type: "string" },
+        description: { type: "string" },
+        workflows: { type: "string" },
+        plugins: { type: "string" },
+        accepts: { type: "string" },
+        spec: { type: "string" },
+        "brain-dir": { type: "string" },
+        "allow-overlay": { type: "boolean" },
+      },
+    });
+    if (values.help) {
+      return console.log(
+        "Usage: total-recall plugin-manager workflow-home <list|create|info|remove> [<id>] [--name NAME] [--description DESC] [--workflows wf1,plugin:op] [--plugins p1,p2] [--accepts type1,type2] [--spec FILE] [--allow-overlay] [--json]"
+      );
+    }
+    const action = positionals[0] || "list";
+    const brainDir = values["brain-dir"] || undefined;
+    if (action === "list") {
+      const items = listWorkflowHomes({ brainDir });
+      return dependencyResult(values, { ok: true, count: items.length, workflowHomes: items }, [
+        `Workflow-only Homes: ${items.length}`,
+        ...items.map((w) => `  - ${w.id} (${w.name}): ${w.workflows.map((x) => x.command).join(", ")}`),
+      ]);
+    }
+    if (action === "info") {
+      const id = values.id || positionals[1];
+      if (!id) throw new Error("Provide a workflow-home ID (e.g. workflow-home info morning-ops)");
+      const found = getWorkflowHome(id, { brainDir });
+      if (!found) throw new Error(`Workflow-only Home "${id}" not found`);
+      return dependencyResult(values, { ok: true, workflowHome: found }, [
+        `${found.id} — ${found.name}`,
+        `  Description: ${found.description}`,
+        `  Workflows: ${found.workflows.map((x) => x.command).join(", ")}`,
+        `  Accepts: ${found.acceptsArtifactTypes.join(", ")}`,
+      ]);
+    }
+    if (action === "create" || action === "upsert") {
+      let payload = {};
+      if (values.spec) {
+        const rawText = values.spec === "-" ? fs.readFileSync(0, "utf8") : fs.readFileSync(values.spec, "utf8");
+        payload = JSON.parse(rawText);
+      }
+      const id = values.id || positionals[1] || payload.id;
+      const saved = upsertWorkflowHome(
+        {
+          ...payload,
+          ...(id ? { id } : {}),
+          ...(values.name ? { name: values.name } : {}),
+          ...(values.description ? { description: values.description } : {}),
+          ...(values.workflows ? { workflows: values.workflows } : {}),
+          ...(values.plugins ? { plugins: values.plugins } : {}),
+          ...(values.accepts ? { acceptsArtifactTypes: values.accepts } : {}),
+        },
+        { brainDir, allowOverlay: Boolean(values["allow-overlay"]) }
+      );
+      return dependencyResult(values, saved, [
+        `${saved.action === "created" ? "Created" : "Updated"} workflow-only Home "${saved.workflowHome.id}" (${saved.workflowHome.workflows.length} workflow(s), no base plugin required)`,
+      ]);
+    }
+    if (action === "remove" || action === "delete") {
+      const id = values.id || positionals[1];
+      if (!id) throw new Error("Provide a workflow-home ID to remove");
+      const res = removeWorkflowHome(id, { brainDir });
+      if (!res.ok) throw new Error(res.error);
+      return dependencyResult(values, res, [`Removed workflow-only Home "${res.id}"`]);
+    }
+    throw new Error(`Unknown workflow-home action "${action}". Expected list, create, info, or remove.`);
+  } catch (error) {
+    return dependencyFailure(args, error);
+  }
+}
+
 const IMPLEMENTED = {
   create: createManagedPlugin,
+  "workflow-home": runWorkflowHome,
   search: searchManagedPlugins,
   "scaffold-app": runScaffoldApp,
   dev: runDevPreview,

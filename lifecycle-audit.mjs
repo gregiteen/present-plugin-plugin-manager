@@ -644,6 +644,29 @@ function checkHomeUi(checkoutReal, manifest, manifestError) {
   const uiHome = typeof manifest?.ui?.home === "string" && manifest.ui.home.trim()
     ? manifest.ui.home.trim()
     : null;
+  const isWorkflowHome = Boolean(
+    manifest?.archetype === "workflow-home" ||
+    (manifest?.workflowHome && typeof manifest.workflowHome === "object" && !Array.isArray(manifest.workflowHome))
+  );
+  if (isWorkflowHome && (!uiHome || uiHome === "default-surface")) {
+    const wfList = Array.isArray(manifest?.workflowHome?.workflows) ? manifest.workflowHome.workflows : [];
+    if (wfList.length === 0) {
+      issues.push("workflow-home manifest must declare a non-empty workflowHome.workflows array");
+    }
+    return {
+      ok: issues.length === 0,
+      isBrick: false,
+      isWorkflowHome: true,
+      declaresUiHome: true,
+      uiHome: "default-surface",
+      hasHomeJs: false,
+      homeModule: null,
+      hasHomeModule: true,
+      hasDesignMd,
+      issues,
+    };
+  }
+
   const declaresUiHome = Boolean(uiHome);
   if (!declaresUiHome) {
     issues.push("plugin.json must declare ui.home for non-brick plugins");

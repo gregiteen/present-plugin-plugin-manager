@@ -11,7 +11,7 @@ import {
 import { creationArgs } from "../repository-init.mjs";
 import { verifyGithubIdentity } from "../visibility-audit.mjs";
 
-test("exports all 3 tiers and 6 canonical archetypes", () => {
+test("exports all 3 tiers and 7 canonical archetypes including workflow-home", () => {
   assert.deepEqual(PLUGIN_TIERS, ["core", "open", "commercial"]);
   assert.deepEqual(Object.keys(PLUGIN_ARCHETYPES), [
     "capability-app",
@@ -20,7 +20,11 @@ test("exports all 3 tiers and 6 canonical archetypes", () => {
     "bundled-core",
     "brick-only",
     "import-bridge",
+    "workflow-home",
   ]);
+  assert.equal(PLUGIN_ARCHETYPES["workflow-home"].workflowOnly, true);
+  assert.equal(PLUGIN_ARCHETYPES["workflow-home"].capability, false);
+  assert.equal(PLUGIN_ARCHETYPES["workflow-home"].withUi, true);
 });
 
 test("resolveTierAndArchetype enforces commercial privacy and archetype-tier compatibility", () => {

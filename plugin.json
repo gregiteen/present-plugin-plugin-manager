@@ -37,7 +37,7 @@
       "Audit and migrate plugin owner dependencies to the machine's shared store"
     ],
     "router": {
-      "pattern": "plugin-manager\\s+(list|info|refresh|create|install|update|vendor|audit-skills|audit-lifecycle|audit-visibility|set-visibility|dependency-audit|dependency-migrate|dependency-finalize)",
+      "pattern": "plugin-manager\\s+(list|info|refresh|create|workflow-home|install|update|vendor|audit-skills|audit-lifecycle|audit-visibility|set-visibility|dependency-audit|dependency-migrate|dependency-finalize)",
       "use": "total-recall plugin-manager <subcommand>"
     },
     "owned_commands": [
@@ -210,7 +210,8 @@
               "commercial-managed",
               "bundled-core",
               "brick-only",
-              "import-bridge"
+              "import-bridge",
+              "workflow-home"
             ],
             "label": "Plugin creation archetype"
           },
@@ -231,6 +232,74 @@
             "flag": "--public",
             "type": "boolean",
             "label": "Explicitly create a public GitHub repo (open/core tiers only)"
+          }
+        ]
+      },
+      {
+        "name": "workflow-home",
+        "description": "Create, list, inspect, or remove declarative workflow-only Homes rendered on Present Home's shared generative surface without a base plugin",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "action",
+            "positional": true,
+            "type": "string",
+            "label": "Action: list, create, info, or remove"
+          },
+          {
+            "name": "id",
+            "flag": "--id",
+            "type": "string",
+            "label": "Workflow-only Home ID (kebab-case)"
+          },
+          {
+            "name": "name",
+            "flag": "--name",
+            "type": "string",
+            "label": "Display name"
+          },
+          {
+            "name": "description",
+            "flag": "--description",
+            "type": "string",
+            "label": "Workflow Home summary"
+          },
+          {
+            "name": "workflows",
+            "flag": "--workflows",
+            "type": "string",
+            "label": "Comma-separated Composable CLI or plugin:operation workflows"
+          },
+          {
+            "name": "plugins",
+            "flag": "--plugins",
+            "type": "string",
+            "label": "Comma-separated integrated plugin IDs"
+          },
+          {
+            "name": "accepts",
+            "flag": "--accepts",
+            "type": "string",
+            "label": "Comma-separated accepted PresentArtifactEnvelope types"
+          },
+          {
+            "name": "spec",
+            "flag": "--spec",
+            "type": "string",
+            "label": "Path to WorkflowHomeSpec JSON file (or - for stdin)"
+          },
+          {
+            "name": "allowOverlay",
+            "flag": "--allow-overlay",
+            "type": "boolean",
+            "label": "Allow overriding an installed base plugin ID"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable JSON output"
           }
         ]
       },

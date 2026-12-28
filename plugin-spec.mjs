@@ -65,6 +65,17 @@ export const PLUGIN_ARCHETYPES = Object.freeze({
     withUi: true,
     brickOnly: false,
   }),
+  "workflow-home": Object.freeze({
+    id: "workflow-home",
+    description: "Declarative workflow-only Home rendered on Present Home's shared generative surface without a base plugin",
+    defaultTier: "open",
+    forcedTier: null,
+    allowPublic: true,
+    capability: false,
+    withUi: true,
+    brickOnly: false,
+    workflowOnly: true,
+  }),
 });
 
 const ID_PATTERN = /^[a-z][a-z0-9-]{1,63}$/;
