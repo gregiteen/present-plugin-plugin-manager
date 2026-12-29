@@ -43,7 +43,21 @@ export function resolvePreviewTarget({
   if (pathArg) {
     checkoutDir = path.resolve(cwd, pathArg);
   } else if (pluginId) {
-    const candidate = path.join(pluginsDir, pluginId);
+    let candidate = path.join(pluginsDir, pluginId);
+    if (!fs.existsSync(candidate) && fs.existsSync(pluginsDir)) {
+      for (const entry of fs.readdirSync(pluginsDir).filter((n) => !n.startsWith("."))) {
+        const entryDir = path.join(pluginsDir, entry);
+        const mp = path.join(entryDir, "plugin.json");
+        if (!fs.existsSync(mp)) continue;
+        try {
+          const parsed = JSON.parse(fs.readFileSync(mp, "utf8"));
+          if (parsed?.id === pluginId) {
+            candidate = entryDir;
+            break;
+          }
+        } catch { /* ignore */ }
+      }
+    }
     if (!fs.existsSync(candidate)) {
       throw new Error(`Installed plugin "${pluginId}" not found under ${pluginsDir}`);
     }
