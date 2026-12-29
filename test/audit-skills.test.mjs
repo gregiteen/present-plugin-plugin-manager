@@ -86,3 +86,36 @@ test('audit-skills ignores a stray root SKILL.md when manifest.skills is absent'
   assert.equal(report.missing[0].id, 'rootonly');
   assert.equal(report.missing[0].hasSkillsArr, false);
 });
+
+test('audit-skills detects undocumented CLI subcommands and skill version drift', async (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-audit-skills-strict-'));
+  const saved = { HOME: process.env.HOME, exitCode: process.exitCode };
+  const output = [];
+  t.mock.method(console, 'log', (...args) => output.push(args.join(' ')));
+  try {
+    process.env.HOME = home;
+    writeFixture(
+      home,
+      'drifted',
+      {
+        version: '0.2.0',
+        cli: { subcommands: [{ name: 'status' }, { name: 'sync-new' }] },
+        skills: [{ id: 'drifted', path: './skills/drifted/SKILL.md' }],
+      },
+      { 'skills/drifted/SKILL.md': '---\nname: drifted\nversion: 0.1.0\n---\n# Drifted\nUse `status`.\n' },
+    );
+    output.length = 0;
+    process.exitCode = 0;
+    await run(['node', 'total-recall', 'plugin-manager', 'audit-skills', '--strict', '--json']);
+    const report = JSON.parse(output.join('\n'));
+    assert.equal(report.ok, false);
+    assert.equal(process.exitCode, 1);
+    assert.equal(report.staleCount, 1);
+    assert.deepEqual(report.stale[0].undocumentedSubcommands, ['sync-new']);
+    assert.deepEqual(report.stale[0].versionMismatch, { skill: '0.1.0', manifest: '0.2.0' });
+  } finally {
+    if (saved.HOME === undefined) delete process.env.HOME; else process.env.HOME = saved.HOME;
+    process.exitCode = saved.exitCode;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

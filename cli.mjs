@@ -45,10 +45,26 @@ function delegateToCorePlugin(sub, rest) {
   }
 }
 
+function extractSkillVersion(markdown) {
+  if (typeof markdown !== "string") return null;
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return null;
+  const block = match[1];
+  const metaMatch = block.match(/^\s*metadata\s*:\s*\r?\n((?:[ \t]+.+\r?\n?)*)/m);
+  if (metaMatch) {
+    const nested = metaMatch[1].match(/^\s+version\s*:\s*["']?([^"'\r\n]+)["']?/m);
+    if (nested?.[1]?.trim()) return nested[1].trim();
+  }
+  const top = block.match(/^version\s*:\s*["']?([^"'\r\n]+)["']?/m);
+  return top?.[1]?.trim() || null;
+}
+
 function auditSkills(args) {
   const json = args.includes("--json");
+  const strict = args.includes("--strict");
   const pluginsDir = path.join(os.homedir(), ".agent", "skills", "total-recall", "plugins");
   const missing = [];
+  const stale = [];
   let total = 0;
 
   if (fs.existsSync(pluginsDir)) {
@@ -60,40 +76,83 @@ function auditSkills(args) {
       total++;
       const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
       const hasSkillsArr = Array.isArray(manifest.skills) && manifest.skills.length > 0;
-      const missingSkillFiles = hasSkillsArr
-        ? manifest.skills
-            .filter((s) => !s || !s.path)
-            .map((s) => (s && s.id) || "(unnamed)")
-            .concat(
-              manifest.skills
-                .filter((s) => s && s.path)
-                .filter((s) => {
-                  const p = path.join(full, s.path);
-                  return !fs.existsSync(p);
-                })
-                .map((s) => s.id || s.path)
-            )
-        : [];
+      const missingSkillFiles = [];
+      let skillCorpus = "";
+      let versionMismatch = null;
+
+      if (hasSkillsArr) {
+        for (const s of manifest.skills) {
+          if (!s || !s.path) {
+            missingSkillFiles.push((s && s.id) || "(unnamed)");
+            continue;
+          }
+          const p = path.join(full, s.path);
+          if (!fs.existsSync(p)) {
+            missingSkillFiles.push(s.id || s.path);
+            continue;
+          }
+          try {
+            const content = fs.readFileSync(p, "utf8");
+            skillCorpus += content + "\n";
+            const refDir = path.join(path.dirname(p), "references");
+            if (fs.existsSync(refDir) && fs.statSync(refDir).isDirectory()) {
+              for (const refFile of fs.readdirSync(refDir).filter((f) => f.endsWith(".md"))) {
+                skillCorpus += fs.readFileSync(path.join(refDir, refFile), "utf8") + "\n";
+              }
+            }
+            if (s.id === manifest.id && manifest.version) {
+              const sv = extractSkillVersion(content);
+              if (sv && String(sv) !== String(manifest.version)) {
+                versionMismatch = { skill: sv, manifest: String(manifest.version) };
+              }
+            }
+          } catch {
+            missingSkillFiles.push(s.id || s.path);
+          }
+        }
+      }
+
       const hasSkillFile = hasSkillsArr && missingSkillFiles.length === 0;
+      const subcommands = Array.isArray(manifest.cli?.subcommands) ? manifest.cli.subcommands : [];
+      const undocumentedSubcommands = hasSkillFile
+        ? subcommands
+            .filter((sub) => typeof sub?.name === "string" && sub.name.trim() && sub.hidden !== true)
+            .map((sub) => sub.name.trim())
+            .filter((subName) => {
+              const escaped = subName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+              return !new RegExp(`(?:^|[^a-zA-Z0-9_-])${escaped}(?=$|[^a-zA-Z0-9_-])`).test(skillCorpus);
+            })
+        : [];
+
+      const id = manifest.id || name;
       if (!hasSkillsArr || !hasSkillFile) {
-        missing.push({ id: manifest.id || name, hasSkillsArr, hasSkillFile, missingSkillFiles });
+        missing.push({ id, hasSkillsArr, hasSkillFile, missingSkillFiles });
+      } else if (versionMismatch || undocumentedSubcommands.length > 0) {
+        stale.push({ id, versionMismatch, undocumentedSubcommands });
       }
     }
   }
 
-  const report = { ok: missing.length === 0, total, compliant: total - missing.length, missing };
+  const ok = missing.length === 0 && (!strict || stale.length === 0);
+  const report = { ok, total, compliant: total - missing.length, missing, staleCount: stale.length, stale };
   if (json) {
     console.log(JSON.stringify(report, null, 2));
   } else {
-    console.log(`Plugin skill audit: ${report.compliant}/${report.total} compliant`);
+    console.log(`Plugin skill audit: ${report.compliant}/${report.total} compliant${stale.length ? ` (${stale.length} with skill drift)` : ""}`);
     for (const item of missing) {
       const files = item.missingSkillFiles && item.missingSkillFiles.length
         ? ` missing=[${item.missingSkillFiles.join(", ")}]`
         : "";
       console.log(`  - ${item.id}: manifest.skills=${item.hasSkillsArr} SKILL.md=${item.hasSkillFile}${files}`);
     }
+    for (const item of stale) {
+      const notes = [];
+      if (item.versionMismatch) notes.push(`version skill=${item.versionMismatch.skill} != manifest=${item.versionMismatch.manifest}`);
+      if (item.undocumentedSubcommands.length) notes.push(`undocumented=[${item.undocumentedSubcommands.join(", ")}]`);
+      console.log(`  ~ ${item.id}: ${notes.join("; ")}`);
+    }
   }
-  if (missing.length > 0) process.exitCode = 1;
+  if (!ok) process.exitCode = 1;
 }
 
 const DEPENDENCY_OPTIONS = {

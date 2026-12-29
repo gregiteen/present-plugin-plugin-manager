@@ -712,9 +712,10 @@ class PluginManagerHome extends HTMLElement {
   paint() {
     if (!this.shadowRoot) return;
     const audit = this._audit;
-    const ok = audit && audit.compliant === audit.total;
+    const ok = audit && audit.compliant === audit.total && !(audit.staleCount > 0);
     const pillState = this._error ? "bad" : !audit ? "warn" : ok ? "ok" : "warn";
-    const pillText = !audit ? "Loading" : `${audit.compliant}/${audit.total} SKILL.md compliant`;
+    const driftSuffix = audit?.staleCount > 0 ? ` · ${audit.staleCount} drift` : "";
+    const pillText = !audit ? "Loading" : `${audit.compliant}/${audit.total} SKILL.md compliant${driftSuffix}`;
 
     const header = el("header", {}, [
       el("div", {}, [

@@ -356,6 +356,49 @@ function resolveConfinedFile(checkoutReal, candidatePath) {
   return { found: real, escaped: false };
 }
 
+function extractFrontmatterVersion(markdown) {
+  if (typeof markdown !== "string") return null;
+  const match = markdown.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return null;
+  const block = match[1];
+  const metaMatch = block.match(/^\s*metadata\s*:\s*\r?\n((?:[ \t]+.+\r?\n?)*)/m);
+  if (metaMatch) {
+    const nested = metaMatch[1].match(/^\s+version\s*:\s*["']?([^"'\r\n]+)["']?/m);
+    if (nested?.[1]?.trim()) return nested[1].trim();
+  }
+  const top = block.match(/^version\s*:\s*["']?([^"'\r\n]+)["']?/m);
+  return top?.[1]?.trim() || null;
+}
+
+function readSkillCorpus(skillFileReal) {
+  let text = "";
+  try { text += fs.readFileSync(skillFileReal, "utf8") + "\n"; } catch { return ""; }
+  const refDir = path.join(path.dirname(skillFileReal), "references");
+  if (safeStat(refDir)?.isDirectory()) {
+    try {
+      for (const entry of fs.readdirSync(refDir, { withFileTypes: true })) {
+        if (entry.isFile() && entry.name.endsWith(".md")) {
+          text += fs.readFileSync(path.join(refDir, entry.name), "utf8") + "\n";
+        }
+      }
+    } catch { /* ignore unreadable reference dir */ }
+  }
+  return text;
+}
+
+export function findUndocumentedSubcommands(manifest, skillCorpus) {
+  const subcommands = Array.isArray(manifest?.cli?.subcommands) ? manifest.cli.subcommands : [];
+  const undocumented = [];
+  for (const sub of subcommands) {
+    const name = typeof sub?.name === "string" ? sub.name.trim() : "";
+    if (!name || sub?.hidden === true) continue;
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(`(?:^|[^a-zA-Z0-9_-])${escaped}(?=$|[^a-zA-Z0-9_-])`);
+    if (!re.test(skillCorpus)) undocumented.push(name);
+  }
+  return undocumented;
+}
+
 function checkSkills(checkoutReal, manifest, manifestError) {
   const issues = [];
   if (manifestError) {
@@ -365,6 +408,8 @@ function checkSkills(checkoutReal, manifest, manifestError) {
       hasSkillsArray: false,
       skillFiles: [],
       missingSkillFiles: [],
+      undocumentedSubcommands: [],
+      versionMismatch: null,
       issues: [manifestError],
     };
   }
@@ -376,6 +421,8 @@ function checkSkills(checkoutReal, manifest, manifestError) {
 
   const skillFiles = [];
   const missingSkillFiles = [];
+  let skillCorpus = "";
+  let versionMismatch = null;
   if (hasSkillsArray) {
     for (const entry of manifest.skills) {
       const rel = typeof entry?.path === "string" ? entry.path.trim() : "";
@@ -406,9 +453,24 @@ function checkSkills(checkoutReal, manifest, manifestError) {
           issues.push(`declared skill file is empty: ${rel}`);
         } else {
           skillFiles.push(rel);
+          skillCorpus += readSkillCorpus(found) + "\n";
+          if (entry?.id === manifest?.id && manifest?.version) {
+            const skillVersion = extractFrontmatterVersion(content);
+            if (skillVersion && String(skillVersion) !== String(manifest.version)) {
+              versionMismatch = { skill: skillVersion, manifest: String(manifest.version), path: rel };
+              issues.push(`primary skill ${rel} version ${skillVersion} does not match plugin.json version ${manifest.version}`);
+            }
+          }
         }
       }
     }
+  }
+
+  const undocumentedSubcommands = skillFiles.length > 0
+    ? findUndocumentedSubcommands(manifest, skillCorpus)
+    : [];
+  if (undocumentedSubcommands.length > 0) {
+    issues.push(`declared CLI subcommand(s) not documented in plugin skill: ${undocumentedSubcommands.join(", ")}`);
   }
 
   return {
@@ -417,6 +479,8 @@ function checkSkills(checkoutReal, manifest, manifestError) {
     hasSkillsArray,
     skillFiles,
     missingSkillFiles,
+    undocumentedSubcommands,
+    versionMismatch,
     issues,
   };
 }

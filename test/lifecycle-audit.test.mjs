@@ -810,6 +810,10 @@ test("unified conformance check catches fabrication, uncovered SSSS chunks, ambi
     },
   });
   fs.writeFileSync(
+    path.join(cleanDir, "skills", "demo", "SKILL.md"),
+    `---\nname: demo\nversion: 0.1.0\n---\n# Demo\nCommands: \`status\`, \`charge\`.\n`
+  );
+  fs.writeFileSync(
     path.join(cleanDir, "cli.mjs"),
     `import { execFileSync } from "node:child_process";\nexport function key() { return execFileSync("total-recall", ["auth", "secret", "get", "DEMO_API_KEY", "--json"]); }\n`
   );
@@ -915,4 +919,57 @@ test("Present Home clean-substrate conformance rejects cross-plugin canvas pushe
   });
   assert.equal(ownerReport.checks.conformance.ok, true, ownerReport.checks.conformance.issues.join("; "));
   assert.equal(ownerReport.ok, true);
+});
+
+test("auditLifecycleCheckout fails skills check when declared CLI subcommands are missing from SKILL.md or version mismatches", (t) => {
+  const dir = makeFixture(t, {
+    pluginJson: {
+      id: "demo",
+      name: "Demo Plugin",
+      version: "0.2.0",
+      cli: {
+        subcommands: [
+          { name: "status", effect: "read" },
+          { name: "deploy-new", effect: "write" },
+        ],
+      },
+      ui: {
+        home: "home",
+        design_tokens: "DESIGN.md",
+        elements: [{ id: "home", kind: "panel", tag: "tr-demo-home", module: "ui/home.js" }],
+      },
+      skills: [{ id: "demo", path: "./skills/demo/SKILL.md", description: "Demo skill" }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(dir, "skills", "demo", "SKILL.md"),
+    "---\nname: demo\nmetadata:\n  version: \"0.1.0\"\n---\n# Demo\nRun `status`.\n"
+  );
+  initGitRepo(dir);
+
+  const failedReport = auditLifecycleCheckout({
+    pathArg: dir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: dir, exists: true }],
+  });
+  assert.equal(failedReport.checks.skills.ok, false);
+  assert.deepEqual(failedReport.checks.skills.undocumentedSubcommands, ["deploy-new"]);
+  assert.equal(failedReport.checks.skills.versionMismatch?.skill, "0.1.0");
+  assert.equal(failedReport.checks.skills.versionMismatch?.manifest, "0.2.0");
+
+  fs.writeFileSync(
+    path.join(dir, "skills", "demo", "SKILL.md"),
+    "---\nname: demo\nmetadata:\n  version: \"0.2.0\"\n---\n# Demo\nRun `status` and `deploy-new`.\n"
+  );
+  execFileSync("git", ["-C", dir, "add", "skills/demo/SKILL.md"], { stdio: "ignore" });
+  execFileSync("git", ["-C", dir, "commit", "-q", "-m", "sync skill"], { stdio: "ignore" });
+
+  const passedReport = auditLifecycleCheckout({
+    pathArg: dir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: dir, exists: true }],
+  });
+  assert.equal(passedReport.checks.skills.ok, true, passedReport.checks.skills.issues.join("; "));
+  assert.deepEqual(passedReport.checks.skills.undocumentedSubcommands, []);
+  assert.equal(passedReport.checks.skills.versionMismatch, null);
 });
