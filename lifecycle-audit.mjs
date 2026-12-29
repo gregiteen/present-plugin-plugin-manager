@@ -1008,11 +1008,17 @@ export function checkConformance(checkoutReal, manifest, manifestError) {
   if (manifest.reuse !== undefined) {
     const cmds = manifest.reuse?.commands;
     const owned = manifest.reuse?.owned;
-    const validCmds = Array.isArray(cmds) && cmds.every((c) => typeof c === "string" && c.startsWith("total-recall "));
+    const validCmds = Array.isArray(cmds) && cmds.every(
+      (c) => typeof c === "string" && /^(?:present|prsnt|total-recall)\s+\S/.test(c),
+    );
     if (typeof owned !== "string" || !owned.trim() || !validCmds) {
-      issues.push("manifest.reuse must declare non-empty owned string and commands[] starting with 'total-recall '");
-    } else if (manifest.id !== "auth" && secrets.length > 0 && !cmds.includes("total-recall auth secret")) {
-      issues.push("plugin declaring secrets[] with manifest.reuse must include 'total-recall auth secret' in reuse.commands");
+      issues.push("manifest.reuse must declare non-empty owned string and commands[] starting with 'present ' or 'total-recall '");
+    } else if (
+      manifest.id !== "auth" &&
+      secrets.length > 0 &&
+      !cmds.some((c) => /^(?:present|prsnt|total-recall)\s+auth\s+secret\b/.test(c))
+    ) {
+      issues.push("plugin declaring secrets[] with manifest.reuse must include 'present auth secret' in reuse.commands");
     }
   }
 

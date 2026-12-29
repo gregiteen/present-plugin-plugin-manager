@@ -786,7 +786,7 @@ test("unified conformance check catches fabrication, uncovered SSSS chunks, ambi
       license: "UNLICENSED",
       distribution: { tier: "official", license: "closed" },
       reuse: {
-        commands: ["total-recall auth secret"],
+        commands: ["present auth secret"],
         owned: "Executes demo charges via verified Auth credentials.",
       },
       secrets: [{ key: "DEMO_API_KEY", required: true }],
@@ -832,4 +832,19 @@ test("unified conformance check catches fabrication, uncovered SSSS chunks, ambi
   });
   assert.equal(cleanReport.checks.conformance.ok, true, cleanReport.checks.conformance.issues.join("; "));
   assert.equal(cleanReport.ok, true);
+
+  // 3. Rebranded 'present ' reuse.commands prefix also passes conformance
+  const presentPluginJsonPath = path.join(cleanDir, "plugin.json");
+  const presentManifest = JSON.parse(fs.readFileSync(presentPluginJsonPath, "utf8"));
+  presentManifest.reuse.commands = ["present auth secret"];
+  fs.writeFileSync(presentPluginJsonPath, `${JSON.stringify(presentManifest, null, 2)}\n`);
+  execFileSync("git", ["-C", cleanDir, "add", "."], { stdio: "ignore" });
+  execFileSync("git", ["-C", cleanDir, "commit", "-q", "-m", "present reuse"], { stdio: "ignore" });
+  const presentReport = auditLifecycleCheckout({
+    pathArg: cleanDir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: cleanDir, exists: true }],
+  });
+  assert.equal(presentReport.checks.conformance.ok, true, presentReport.checks.conformance.issues.join("; "));
+  assert.equal(presentReport.ok, true);
 });
