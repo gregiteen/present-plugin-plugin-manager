@@ -501,13 +501,20 @@ function checkReleaseEvidence(checkoutReal, probe, id, gateIds) {
 
 function checkProjectDocs(checkoutReal) {
   const issues = [];
-  const docsProjectsDir = path.join(checkoutReal, "docs", "projects");
-  const docsProjectsStat = safeStat(docsProjectsDir);
-  const docsProjectsReal = docsProjectsStat?.isDirectory() ? safeRealpath(docsProjectsDir) : null;
-  const hasDocsProjectsDir = Boolean(docsProjectsReal && inside(checkoutReal, docsProjectsReal));
+  const candidateRoots = [
+    path.join(checkoutReal, "docs", "projects"),
+    path.join(checkoutReal, ".agent", "skills", "total-recall", "project-docs"),
+  ];
+  const validRoots = [];
+  for (const candidate of candidateRoots) {
+    const stat = safeStat(candidate);
+    const real = stat?.isDirectory() ? safeRealpath(candidate) : null;
+    if (real && inside(checkoutReal, real)) validRoots.push(real);
+  }
+  const hasDocsProjectsDir = validRoots.length > 0;
 
   if (!hasDocsProjectsDir) {
-    issues.push("missing docs/projects/ directory (plugin repo must maintain its own Project Manager 5-doc set)");
+    issues.push("missing docs/projects/ or .agent/skills/total-recall/project-docs/ directory (plugin repo must maintain its own Project Manager 5-doc set)");
     return {
       ok: false,
       hasDocsProjectsDir: false,
@@ -518,70 +525,72 @@ function checkProjectDocs(checkoutReal) {
   }
 
   const projects = [];
-  const stateEntries = fs.readdirSync(docsProjectsReal, { withFileTypes: true })
-    .filter((entry) => !entry.name.startsWith("."))
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  for (const stateEntry of stateEntries) {
-    const stateDir = path.join(docsProjectsReal, stateEntry.name);
-    const stateReal = safeStat(stateDir)?.isDirectory() ? safeRealpath(stateDir) : null;
-    if (!stateReal || !inside(checkoutReal, stateReal)) continue;
-
-    const projectEntries = fs.readdirSync(stateReal, { withFileTypes: true })
+  for (const docsProjectsReal of validRoots) {
+    const stateEntries = fs.readdirSync(docsProjectsReal, { withFileTypes: true })
       .filter((entry) => !entry.name.startsWith("."))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    for (const projectEntry of projectEntries) {
-      const projectDir = path.join(stateReal, projectEntry.name);
-      const projectReal = safeStat(projectDir)?.isDirectory() ? safeRealpath(projectDir) : null;
-      if (!projectReal || !inside(checkoutReal, projectReal)) continue;
+    for (const stateEntry of stateEntries) {
+      const stateDir = path.join(docsProjectsReal, stateEntry.name);
+      const stateReal = safeStat(stateDir)?.isDirectory() ? safeRealpath(stateDir) : null;
+      if (!stateReal || !inside(checkoutReal, stateReal)) continue;
 
-      const projectName = projectEntry.name;
-      const missingDocs = [];
-      let hasActionLog = false;
-      // Match Project Manager's suite resolution (portfolio.mjs/readSuite).
-      const normalizedName = projectName.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-      const files = new Map(fs.readdirSync(projectReal, { withFileTypes: true })
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .filter(entry => entry.isFile()).map(entry => [entry.name.toUpperCase(), entry.name]));
+      const projectEntries = fs.readdirSync(stateReal, { withFileTypes: true })
+        .filter((entry) => !entry.name.startsWith("."))
+        .sort((a, b) => a.name.localeCompare(b.name));
 
-      for (const suffix of REQUIRED_PROJECT_DOC_SUFFIXES) {
-        const kind = suffix.toUpperCase();
-        const preferred = `${projectName}_${suffix}`;
-        const docName = files.get(preferred.toUpperCase())
-          ?? files.get(`${normalizedName}_${kind}`)
-          ?? files.get(kind)
-          ?? (kind === "PROJECT_TRACKER.MD" ? (files.get("TRACKER.MD") ?? files.get(`${normalizedName}_TRACKER.MD`)) : undefined)
-          ?? (kind === "DEVELOPMENT_PLAN.MD" ? (files.get(`${normalizedName}_DEV_PLAN.MD`) ?? files.get("DEV_PLAN.MD")) : undefined);
-        if (!docName) {
-          missingDocs.push(preferred);
-          continue;
+      for (const projectEntry of projectEntries) {
+        const projectDir = path.join(stateReal, projectEntry.name);
+        const projectReal = safeStat(projectDir)?.isDirectory() ? safeRealpath(projectDir) : null;
+        if (!projectReal || !inside(checkoutReal, projectReal)) continue;
+
+        const projectName = projectEntry.name;
+        const missingDocs = [];
+        let hasActionLog = false;
+        // Match Project Manager's suite resolution (portfolio.mjs/readSuite).
+        const normalizedName = projectName.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+        const files = new Map(fs.readdirSync(projectReal, { withFileTypes: true })
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .filter(entry => entry.isFile()).map(entry => [entry.name.toUpperCase(), entry.name]));
+
+        for (const suffix of REQUIRED_PROJECT_DOC_SUFFIXES) {
+          const kind = suffix.toUpperCase();
+          const preferred = `${projectName}_${suffix}`;
+          const docName = files.get(preferred.toUpperCase())
+            ?? files.get(`${normalizedName}_${kind}`)
+            ?? files.get(kind)
+            ?? (kind === "PROJECT_TRACKER.MD" ? (files.get("TRACKER.MD") ?? files.get(`${normalizedName}_TRACKER.MD`)) : undefined)
+            ?? (kind === "DEVELOPMENT_PLAN.MD" ? (files.get(`${normalizedName}_DEV_PLAN.MD`) ?? files.get("DEV_PLAN.MD")) : undefined);
+          if (!docName) {
+            missingDocs.push(preferred);
+            continue;
+          }
+          const docPath = path.join(projectReal, docName);
+          const { found } = resolveConfinedFile(checkoutReal, docPath);
+          if (!found) {
+            missingDocs.push(docName);
+            continue;
+          }
+          const content = fs.readFileSync(found, "utf8").trim();
+          if (!content) {
+            missingDocs.push(docName);
+            continue;
+          }
+          if (suffix === "PROJECT_TRACKER.md") {
+            hasActionLog = /^#{1,6}\s+Action\s+Log\b/im.test(content);
+          }
         }
-        const docPath = path.join(projectReal, docName);
-        const { found } = resolveConfinedFile(checkoutReal, docPath);
-        if (!found) {
-          missingDocs.push(docName);
-          continue;
-        }
-        const content = fs.readFileSync(found, "utf8").trim();
-        if (!content) {
-          missingDocs.push(docName);
-          continue;
-        }
-        if (suffix === "PROJECT_TRACKER.md") {
-          hasActionLog = /^#{1,6}\s+Action\s+Log\b/im.test(content);
-        }
+
+        const complete = missingDocs.length === 0 && hasActionLog;
+        projects.push({
+          state: stateEntry.name,
+          name: projectName,
+          path: path.relative(checkoutReal, projectReal),
+          complete,
+          missingDocs,
+          hasActionLog,
+        });
       }
-
-      const complete = missingDocs.length === 0 && hasActionLog;
-      projects.push({
-        state: stateEntry.name,
-        name: projectName,
-        path: path.relative(checkoutReal, projectReal),
-        complete,
-        missingDocs,
-        hasActionLog,
-      });
     }
   }
 
