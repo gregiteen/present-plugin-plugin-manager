@@ -3,7 +3,9 @@
   "id": "plugin-manager",
   "name": "Plugin Manager",
   "version": "0.1.6",
-  "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins, visibility tiers, and skills.",
+  "author": "Present",
+  "homepage": "https://present.gregiteen.xyz",
+  "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Present plugins, visibility tiers, and skills.",
   "license": "MIT",
   "distribution": {
     "tier": "core",
@@ -29,7 +31,7 @@
   },
   "gate": {
     "tasks": [
-      "Manage Total Recall plugins",
+      "Manage Present plugins",
       "Create, install, update, refresh, vendor, or inspect plugins",
       "Audit plugin SKILL.md and manifest.skills coverage",
       "Audit a plugin checkout against the end-to-end plugin lifecycle and conformance checklist",
@@ -775,7 +777,7 @@
     {
       "id": "plugin-manager",
       "path": "./skills/plugin-manager/SKILL.md",
-      "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins, visibility tiers, and skills."
+      "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Present plugins, visibility tiers, and skills."
     }
   ]
 }

@@ -19,4 +19,4 @@ components:
 ---
 # Plugin Manager Design Tokens
 
-Slate operational console (`#0b1120` canvas, `#0f172a` surface, `#334155` border, `#e2e8f0` foreground, `#3b82f6` primary accent) for managing installed Total Recall plugins, discovery, peer sharing, skill compliance, and dependency audits.
+Slate operational console (`#0b1120` canvas, `#0f172a` surface, `#334155` border, `#e2e8f0` foreground, `#3b82f6` primary accent) for managing installed Present plugins, discovery, peer sharing, skill compliance, and dependency audits.

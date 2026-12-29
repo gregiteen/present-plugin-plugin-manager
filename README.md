@@ -1,10 +1,10 @@
 # Plugin Manager
 
-> Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins and their skills.
+> Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Present plugins and their skills.
 
 ## Quick start
 
-Run these commands with the installed Total Recall CLI. Compare bundled options with installed plugin skill coverage.
+Run these commands with the installed Present CLI (`present`, `prsnt`, or `total-recall`). Compare bundled options with installed plugin skill coverage.
 
 ### First workflow
 
@@ -20,7 +20,7 @@ Read the implemented-operation list, including `available` and `audit-skills`.
 
 Run `total-recall plugin-manager available --json` to list bundled plugin candidates. Run `total-recall plugin-manager audit-skills --json` to inspect installed manifests for declared skill files. The audit reports `total`, `compliant`, and `missing`. Compare the results before deciding which owner repo needs documentation.
 
-The installed Plugin Manager delegates common operations to Total Recall core. `available` covers bundled sources. Search and mesh or Store operations can contact other services. Installation, updates, publishing and sharing are separate state-changing actions.
+The installed Plugin Manager delegates common operations to Present core. `available` covers bundled sources. Search and mesh or Store operations can contact other services. Installation, updates, publishing and sharing are separate state-changing actions.
 
 ### Initialize a plugin repository
 
@@ -41,7 +41,7 @@ The migration verifies npm and pnpm lock resolution, stages a frozen install, te
 
 ## Sharing
 
-Offer it to your other Total Recall nodes over the mesh:
+Offer it to your other Present nodes over the mesh:
 
 ```bash
 npx total-recall plugin share plugin-manager

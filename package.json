@@ -12,7 +12,7 @@
     "DESIGN.md",
     "LICENSE"
   ],
-  "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Total Recall plugins and their skills.",
+  "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Present plugins and their skills.",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "ssss": "ssss",

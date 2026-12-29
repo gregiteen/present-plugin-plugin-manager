@@ -29,7 +29,16 @@ test('resume delegates exactly to Git owner and refuses mismatched owner or unre
  assert.deepEqual(resumePrivateArgs(report,'fixture','a'.repeat(64)),['git','provision-private','tr-plugin-fixture','--apply','a'.repeat(64),'--json']);
  const prefixReport={...report,pluginId:'x-api',checkout:'/tmp/tr-plugin-x'};
  assert.deepEqual(resumePrivateArgs(prefixReport,'x-api'),['git','provision-private','tr-plugin-x','--json']);
+ const presentReport={...report,checkout:'/tmp/present-plugin-fixture'};
+ assert.deepEqual(resumePrivateArgs(presentReport,'fixture'),['git','provision-private','present-plugin-fixture','--json']);
+ const presentAliasReport={...report,pluginId:'x-api',checkout:'/tmp/present-plugin-x'};
+ assert.deepEqual(resumePrivateArgs(presentAliasReport,'x-api'),['git','provision-private','present-plugin-x','--json']);
+ const transcribeReport={...report,pluginId:'tr-transcribe',checkout:'/tmp/present-plugin-transcribe'};
+ assert.deepEqual(resumePrivateArgs(transcribeReport,'tr-transcribe'),['git','provision-private','present-plugin-transcribe','--json']);
+ const homeReport={...report,pluginId:'present-home',checkout:'/tmp/present-home'};
+ assert.deepEqual(resumePrivateArgs(homeReport,'present-home'),['git','provision-private','present-home','--json']);
  assert.throws(()=>resumePrivateArgs({...report,checkout:'/tmp/tr-plugin-unrelated'},'fixture'),/name/);
+ assert.throws(()=>resumePrivateArgs({...report,checkout:'/tmp/present-plugin-unrelated'},'fixture'),/name/);
  assert.throws(()=>resumePrivateArgs({...report,checkout:'/tmp/other'},'fixture'),/name/);
  assert.throws(()=>resumePrivateArgs({...report,checks:{}},'fixture'),/lifecycle/);
  assert.throws(()=>resumePrivateArgs(report,'fixture','bad'),/revision/);

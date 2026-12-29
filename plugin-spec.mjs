@@ -37,7 +37,7 @@ export const PLUGIN_ARCHETYPES = Object.freeze({
   }),
   "bundled-core": Object.freeze({
     id: "bundled-core",
-    description: "Foundational open-source Total Recall platform plugin (MIT, core tier)",
+    description: "Foundational open-source Present platform plugin (MIT, core tier)",
     defaultTier: "core",
     forcedTier: "core",
     allowPublic: true,

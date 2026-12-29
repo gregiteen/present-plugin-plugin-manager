@@ -6,9 +6,9 @@ metadata:
   version: "0.1.6"
 ---
 
-# Plugin Manager (`total-recall plugin-manager` / `total-recall plugin`)
+# Plugin Manager (`present plugin-manager` / `prsnt plugin-manager` / `total-recall plugin-manager`)
 
-Use this plugin when creating, installing, inspecting, refreshing, updating, vendoring, or auditing Total Recall plugins.
+Use this plugin when creating, installing, inspecting, refreshing, updating, vendoring, or auditing Present plugins.
 
 ## Rules
 1. Never hand-build `plugin.json` or plugin folder layout from scratch — always use `total-recall plugin-manager create <id> ...` (which ships `skills/<id>/SKILL.md` and `manifest.skills` by default and requests private GitHub provisioning). Choose `--local-only` explicitly for offline work; use `--public` only when authorized. Never guess an origin, skip a failed identity check or upload code without the Git owner gate.
@@ -18,7 +18,7 @@ Use this plugin when creating, installing, inspecting, refreshing, updating, ven
 
 ## Mandatory End-to-End Plugin Lifecycle Checklist
 
-Plugin Manager owns and enforces the complete end-to-end plugin lifecycle. Every Total Recall plugin must complete every stage in order before its owning project can be archived:
+Plugin Manager owns and enforces the complete end-to-end plugin lifecycle. Every Present plugin must complete every stage in order before its owning project can be archived:
 
 1. **(a) Scaffold inside `TR_REPOSITORIES_ROOT`**: Create the plugin repository with `total-recall plugin-manager create <id> ...` inside `TR_REPOSITORIES_ROOT` (defaults to private GitHub provisioning; use `--local-only` only for offline work and `--public` only when explicitly authorized). Never hand-build `plugin.json` or repo layout from scratch.
 2. **(b) Current compatible core dependencies**: Declare current compatible `@gregiteen/ssss-cli` and `total-recall-brain` versions in `package.json` matching the host fleet baseline.
@@ -28,7 +28,7 @@ Plugin Manager owns and enforces the complete end-to-end plugin lifecycle. Every
 6. **(f) Skills and compliance verification**: Ensure `plugin.json` declares `manifest.skills` pointing to a valid `SKILL.md`, and verify both `total-recall plugin-manager audit-skills --json` and `total-recall code-quality plugin-check` pass with zero errors.
 7. **(g) Global link and inventory refresh**: Install the plugin globally via `total-recall plugin-manager install <path> --link` and rebuild inventories with `total-recall plugin-manager refresh` — never maintain per-repo copies of plugins.
 8. **(h) Clean push to private GitHub repo**: Verify `git remote origin` is configured, working tree is clean, all quality gates pass, and push cleanly to the private GitHub repository through the Git owner gate.
-9. **(i) Publish to the Total Recall Plugin Store and share**: Publish to the Total Recall Plugin Store via `total-recall plugin-manager publish <id>` (never publish plugins to public npm) and share via `total-recall plugin-manager share <id>`.
+9. **(i) Publish to the Present Plugin Store and share**: Publish via `present plugin-manager publish <id>` (never publish plugins to public npm) and share via `present plugin-manager share <id>`.
 10. **(j) Mesh fleet deployment and live verification**: Deploy across the Mesh fleet and verify live execution, native Home rendering, and operations on target nodes before archiving the owning project.
 
 Run `total-recall plugin-manager audit-lifecycle --path <checkout> --json` (or `--plugin <id> --json`) to verify checkout readiness against these lifecycle gates. Add `--release-receipt <cq-uuid>` to require Code Quality's recorded exact committed Cloudroom release evidence. A normal scaffold audit has `releaseEvidenceVerified:false`; configured gates alone never prove release qualification. A named receipt audit starts no gates and does not prove publication or deployment.

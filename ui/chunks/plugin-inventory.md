@@ -3,10 +3,10 @@ type: ui-chunk:chunk
 plugin: plugin-manager
 id: plugin-inventory
 title: Plugin Inventory & Activation
-description: Inspect installed Total Recall plugins, CLI operation libraries, SSSS UI chunks, refresh inventories, and toggle plugin activation.
+description: Inspect installed Present plugins, CLI operation libraries, SSSS UI chunks, refresh inventories, and toggle plugin activation.
 timestamp: "2026-12-03T05:13:00Z"
 intents:
-  - list installed total recall plugins
+  - list installed present plugins
   - inspect plugin info and operation library
   - refresh plugin inventory or toggle plugin activation
 surfaces: [page, right]

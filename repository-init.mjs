@@ -72,10 +72,17 @@ export function resumePrivateArgs(report, pluginId, revision) {
     throw new Error('Registered owner lifecycle is not verified');
   }
   const base = path.basename(report.checkout.replace(/\/+$/, ''));
-  const exactName = 'tr-plugin-' + pluginId;
-  const prefixSuffix = base.startsWith('tr-plugin-') ? base.slice('tr-plugin-'.length) : '';
-  const validAlias = /^[a-z0-9][a-z0-9-]*$/.test(prefixSuffix) && pluginId.startsWith(prefixSuffix + '-');
-  if (base !== exactName && !validAlias) {
+  const matchedPrefix = ['present-plugin-', 'tr-plugin-'].find((p) => base.startsWith(p)) || '';
+  const prefixSuffix = matchedPrefix ? base.slice(matchedPrefix.length) : '';
+  const normalizedId = pluginId.replace(/^tr-/, '');
+  const exactMatch =
+    (matchedPrefix !== '' && (prefixSuffix === pluginId || prefixSuffix === normalizedId)) ||
+    (pluginId === 'present-home' && (base === 'present-home' || base === 'tr-plugin-vibebrain-remote'));
+  const validAlias =
+    matchedPrefix !== '' &&
+    /^[a-z0-9][a-z0-9-]*$/.test(prefixSuffix) &&
+    (pluginId.startsWith(prefixSuffix + '-') || normalizedId.startsWith(prefixSuffix + '-'));
+  if (!exactMatch && !validAlias) {
     throw new Error('Owner checkout name does not match plugin ID');
   }
   if (revision !== undefined && !/^[a-f0-9]{64}$/.test(revision)) {
