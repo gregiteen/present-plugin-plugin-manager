@@ -6,7 +6,9 @@ import path from "node:path";
 import {
   PREVIEW_STATES,
   PREVIEW_VIEWPORTS,
+  auditAllPreviewStatic,
   auditPreviewStatic,
+  auditSurfaceReadiness,
   buildStateFixture,
   createDevPreviewServer,
   formatTokensCss,
@@ -32,6 +34,36 @@ test("auditPreviewStatic passes on tr-plugin-plugin-manager 4-workspace Studio H
   assert.equal(report.tag, "tr-plugin-manager-home");
   assert.ok(report.tokenCount >= 8);
   assert.ok(report.chunkCount >= 3);
+  assert.equal(report.surfaceReadiness.usesPhVars, true);
+  assert.equal(report.surfaceReadiness.hasBoundedScroll, true);
+  assert.equal(report.surfaceReadiness.usesHostSurface, true);
+  assert.equal(report.surfaceReadiness.responsiveReady, true);
+  assert.equal(report.surfaceReadiness.ready, true);
+});
+
+test("auditSurfaceReadiness detects missing Present Home surface requirements and auditAllPreviewStatic aggregates fleet", () => {
+  const missing = auditSurfaceReadiness("class Legacy extends HTMLElement { connectedCallback() { this.innerHTML = '<div style=\"min-width: 600px\"></div>'; } }");
+  assert.equal(missing.usesPhVars, false);
+  assert.equal(missing.hasBoundedScroll, false);
+  assert.equal(missing.usesHostSurface, false);
+  assert.equal(missing.responsiveReady, false);
+  assert.equal(missing.ready, false);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pm-dev-fleet-"));
+  try {
+    const p1 = path.join(tmp, "alpha");
+    fs.mkdirSync(path.join(p1, "ui"), { recursive: true });
+    fs.writeFileSync(path.join(p1, "DESIGN.md"), "---\npalette:\n  background: \"#ffffff\"\n---\n# Alpha\n");
+    fs.writeFileSync(path.join(p1, "ui", "home.js"), "const S=':host{background:var(--ph-stage-bg);overscroll-behavior:contain;}';class A extends HTMLElement{set host(h){h?.surface?.theme?.();}}customElements.define('alpha-home',A);");
+    fs.writeFileSync(path.join(p1, "plugin.json"), JSON.stringify({ id: "alpha", ui: { home: "home", design_tokens: "DESIGN.md", elements: [{ id: "home", tag: "alpha-home", module: "ui/home.js" }] } }));
+    const fleet = auditAllPreviewStatic({ pluginsDir: tmp });
+    assert.equal(fleet.ok, true);
+    assert.equal(fleet.total, 1);
+    assert.equal(fleet.compliant, 1);
+    assert.equal(fleet.surfaceSummary.fullySurfaceReady, 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("auditPreviewStatic blocks password inputs outside auth and social-proof metrics", () => {
@@ -86,11 +118,15 @@ test("createDevPreviewServer serves loopback shell, frame, tokens.css, module.js
     assert.match(shellHtml, /Tablet 768px/);
     assert.match(shellHtml, /Mobile 390px/);
     assert.match(shellHtml, /secret-missing/);
+    assert.match(shellHtml, /Light Surface/);
+    assert.match(shellHtml, /Dark Surface/);
 
     assert.equal(frameRes.status, 200);
     const frameHtml = await frameRes.text();
     assert.match(frameHtml, /<tr-plugin-manager-home id="plugin-root">/);
     assert.match(frameHtml, /pm-dev-checks/);
+    assert.match(frameHtml, /sharedAesthetic:\s*true/);
+    assert.match(frameHtml, /--ph-stage-bg/);
 
     assert.equal(cssRes.status, 200);
     assert.match(await cssRes.text(), /--color-background:\s*#0b1120;/);

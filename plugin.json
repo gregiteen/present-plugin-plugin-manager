@@ -522,6 +522,12 @@
             "label": "Run static Home UI and token check without starting the server"
           },
           {
+            "name": "all",
+            "flag": "--all",
+            "type": "boolean",
+            "label": "Audit all installed plugin Homes when combined with --check"
+          },
+          {
             "name": "json",
             "flag": "--json",
             "type": "boolean",
@@ -537,9 +543,10 @@
       },
       {
         "name": "audit-lifecycle",
-        "description": "Audit a plugin checkout against the complete end-to-end plugin lifecycle and conformance checklist",
+        "description": "Audit a plugin checkout (or --all installed plugins) against the complete end-to-end plugin lifecycle and conformance checklist",
         "effect": "read",
         "output": "json",
+        "timeout_ms": 300000,
         "args": [
           {
             "name": "path",
@@ -552,6 +559,12 @@
             "flag": "--plugin",
             "type": "string",
             "label": "Installed plugin ID"
+          },
+          {
+            "name": "all",
+            "flag": "--all",
+            "type": "boolean",
+            "label": "Audit all installed plugins"
           },
           {
             "name": "releaseReceipt",

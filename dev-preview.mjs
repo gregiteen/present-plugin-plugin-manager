@@ -98,12 +98,73 @@ export function formatTokensCss(tokens = {}) {
   return `:root {\n${lines.join("\n")}\n}\n`;
 }
 
+export function auditSurfaceReadiness(moduleSource = "") {
+  const src = String(moduleSource || "");
+  const usesPhVars = /--ph-[a-z0-9-]+/i.test(src);
+  const hasBoundedScroll = /overscroll-behavior\s*:\s*contain/i.test(src);
+  const usesHostSurface = /(?:\b(?:this\.)?_?host|\bvalue)\??\.surface\b|\bsurface\??\.(?:theme|onThemeChange|emitArtifact|promoteToHome|transferArtifact)\b/i.test(src);
+  const responsiveReady = !/min-width\s*:\s*(?:[4-9]\d{2}|[1-9]\d{3})px/i.test(src);
+  return {
+    usesPhVars,
+    hasBoundedScroll,
+    usesHostSurface,
+    responsiveReady,
+    ready: usesPhVars && hasBoundedScroll && usesHostSurface && responsiveReady,
+  };
+}
+
 export function auditPreviewStatic(checkoutDir, manifest) {
   const issues = [];
   const warnings = [];
   const checkedFiles = [];
 
+  const isBrick = Boolean(
+    manifest?.brick === true ||
+    manifest?.kind === "brick" ||
+    manifest?.type === "brick" ||
+    manifest?.ui === false
+  );
+  if (isBrick) {
+    return {
+      ok: true,
+      pluginId: manifest.id,
+      isBrick: true,
+      tag: null,
+      moduleRel: null,
+      modulePath: null,
+      designRel: manifest?.ui?.design_tokens || "DESIGN.md",
+      tokenCount: 0,
+      chunkCount: 0,
+      surfaceReadiness: { usesPhVars: false, hasBoundedScroll: false, usesHostSurface: false, responsiveReady: true, ready: true },
+      checkedFiles,
+      issues,
+      warnings,
+    };
+  }
+
   const homeId = manifest?.ui?.home;
+  const isWorkflowHome = Boolean(
+    manifest?.archetype === "workflow-home" ||
+    (manifest?.workflowHome && typeof manifest.workflowHome === "object" && !Array.isArray(manifest.workflowHome))
+  );
+  if (isWorkflowHome && (!homeId || homeId === "default-surface")) {
+    return {
+      ok: true,
+      pluginId: manifest.id,
+      isWorkflowHome: true,
+      tag: "ph-workflow-surface",
+      moduleRel: "default-surface",
+      modulePath: null,
+      designRel: manifest?.ui?.design_tokens || "DESIGN.md",
+      tokenCount: 0,
+      chunkCount: 0,
+      surfaceReadiness: { usesPhVars: true, hasBoundedScroll: true, usesHostSurface: true, responsiveReady: true, ready: true },
+      checkedFiles,
+      issues,
+      warnings,
+    };
+  }
+
   const elements = Array.isArray(manifest?.ui?.elements) ? manifest.ui.elements : [];
   const homeEl = elements.find((e) => e && e.id === homeId) || elements[0] || null;
 
@@ -147,6 +208,22 @@ export function auditPreviewStatic(checkoutDir, manifest) {
     }
   }
 
+  const surfaceReadiness = auditSurfaceReadiness(moduleSource);
+  if (moduleSource) {
+    if (!surfaceReadiness.usesPhVars) {
+      warnings.push("Home UI does not inherit Present Home --ph-* surface tokens (light/dark adaptability).");
+    }
+    if (!surfaceReadiness.hasBoundedScroll) {
+      warnings.push("Home UI does not declare overscroll-behavior: contain for bounded Plugin Home scrolling.");
+    }
+    if (!surfaceReadiness.usesHostSurface) {
+      warnings.push("Home UI does not integrate host.surface (theme sync / PresentArtifactEnvelope promotion).");
+    }
+    if (!surfaceReadiness.responsiveReady) {
+      warnings.push("Home UI contains a fixed min-width > 390px that may overflow on mobile.");
+    }
+  }
+
   const designRel = manifest?.ui?.design_tokens || "DESIGN.md";
   const designPath = path.resolve(checkoutDir, designRel);
   let tokens = {};
@@ -180,9 +257,57 @@ export function auditPreviewStatic(checkoutDir, manifest) {
     designRel,
     tokenCount: Object.keys(tokens).length,
     chunkCount: chunkFiles.length,
+    surfaceReadiness,
     checkedFiles,
     issues,
     warnings,
+  };
+}
+
+export function auditAllPreviewStatic({ pluginsDir = DEFAULT_PLUGINS_DIR } = {}) {
+  const results = [];
+  const surfaceSummary = {
+    usesPhVars: 0,
+    hasBoundedScroll: 0,
+    usesHostSurface: 0,
+    responsiveReady: 0,
+    fullySurfaceReady: 0,
+  };
+  if (fs.existsSync(pluginsDir)) {
+    for (const name of fs.readdirSync(pluginsDir).filter((n) => !n.startsWith(".")).sort()) {
+      const candidate = path.join(pluginsDir, name);
+      if (!fs.existsSync(candidate) || !fs.statSync(candidate).isDirectory()) continue;
+      const realDir = fs.realpathSync(candidate);
+      const manifestPath = path.join(realDir, "plugin.json");
+      if (!fs.existsSync(manifestPath)) continue;
+      try {
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        const report = auditPreviewStatic(realDir, manifest);
+        results.push(report);
+        const sr = report.surfaceReadiness;
+        if (sr?.usesPhVars) surfaceSummary.usesPhVars += 1;
+        if (sr?.hasBoundedScroll) surfaceSummary.hasBoundedScroll += 1;
+        if (sr?.usesHostSurface) surfaceSummary.usesHostSurface += 1;
+        if (sr?.responsiveReady) surfaceSummary.responsiveReady += 1;
+        if (sr?.ready) surfaceSummary.fullySurfaceReady += 1;
+      } catch (error) {
+        results.push({
+          ok: false,
+          pluginId: name,
+          issues: [`Failed to inspect plugin.json: ${error.message}`],
+          warnings: [],
+        });
+      }
+    }
+  }
+  const compliant = results.filter((r) => r.ok).length;
+  return {
+    ok: compliant === results.length,
+    total: results.length,
+    compliant,
+    failedCount: results.length - compliant,
+    surfaceSummary,
+    results,
   };
 }
 
@@ -327,20 +452,37 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;");
 }
 
-export function renderFrameHtml({ manifest, tag, state = "ready" }) {
+export function renderFrameHtml({ manifest, tag, state = "ready", surface = "ink-dark" }) {
   const safeState = PREVIEW_STATES.includes(state) ? state : "ready";
+  const safeSurface = surface === "sheer-white" ? "sheer-white" : "ink-dark";
   const fixture = buildStateFixture(safeState, manifest);
   const safeTag = String(tag || "div").replace(/[^a-z0-9-]/gi, "");
 
   return `<!doctype html>
-<html lang="en">
+<html lang="en" data-ph-surface="${safeSurface}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>${escapeHtml(manifest.name || manifest.id)} — Preview Frame</title>
   <link id="tokens-css" rel="stylesheet" href="/tokens.css" />
-  <style>
-    html, body { margin: 0; padding: 0; background: var(--color-background, #0b1120); color: var(--color-text, #e2e8f0); min-height: 100vh; }
+  <style id="ph-surface-vars">
+    :root[data-ph-surface="sheer-white"] {
+      --ph-stage-bg: #ffffff;
+      --ph-obj-bg: #f8fafc;
+      --ph-obj-ink: #0f172a;
+      --ph-obj-muted: #475569;
+      --ph-obj-border: #cbd5e1;
+      --ph-radius: 10px;
+    }
+    :root[data-ph-surface="ink-dark"] {
+      --ph-stage-bg: #0b1120;
+      --ph-obj-bg: #0f172a;
+      --ph-obj-ink: #e2e8f0;
+      --ph-obj-muted: #94a3b8;
+      --ph-obj-border: #334155;
+      --ph-radius: 10px;
+    }
+    html, body { margin: 0; padding: 0; background: var(--ph-stage-bg, var(--color-background, #0b1120)); color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); min-height: 100vh; }
   </style>
 </head>
 <body>
@@ -348,8 +490,47 @@ export function renderFrameHtml({ manifest, tag, state = "ready" }) {
   <script type="module">
     const fixture = ${JSON.stringify(fixture)};
     const root = document.getElementById("plugin-root");
+    let currentSurface = ${JSON.stringify(safeSurface)};
+    const themeListeners = new Set();
+    const previewArtifacts = [];
+    const currentTheme = () => ({ surface: currentSurface, darkMode: currentSurface === "ink-dark", cssVars: "" });
+
+    window.addEventListener("message", (event) => {
+      if (event.data?.type === "pm-surface-theme" && (event.data.surface === "sheer-white" || event.data.surface === "ink-dark")) {
+        currentSurface = event.data.surface;
+        document.documentElement.dataset.phSurface = currentSurface;
+        const next = currentTheme();
+        for (const fn of themeListeners) { try { fn(next); } catch {} }
+      }
+    });
+
     await import("/module.js?v=" + Date.now());
     root.host = {
+      surface: {
+        sharedAesthetic: true,
+        theme: () => currentTheme(),
+        onThemeChange(fn) {
+          if (typeof fn !== "function") return () => {};
+          themeListeners.add(fn);
+          return () => themeListeners.delete(fn);
+        },
+        artifacts: () => [...previewArtifacts],
+        async emitArtifact(artifact) {
+          previewArtifacts.push(artifact);
+          return { ok: true, previewFixture: true, artifact };
+        },
+        async removeArtifact(id) {
+          const idx = previewArtifacts.findIndex((a) => a?.id === id);
+          if (idx >= 0) previewArtifacts.splice(idx, 1);
+          return { ok: true, previewFixture: true, removed: id };
+        },
+        async promoteToHome(artifactId) {
+          return { ok: true, previewFixture: true, promoted: artifactId };
+        },
+        async transferArtifact(artifactId, targetPluginId) {
+          return { ok: true, previewFixture: true, transferred: artifactId, targetPluginId };
+        },
+      },
       async run(cmd, args = []) {
         if (fixture.error && (cmd === "audit-visibility" || fixture.state === "provider-error")) {
           throw new Error(fixture.error);
@@ -425,6 +606,10 @@ export function renderPreviewShellHtml({ manifest, staticAudit, initialState = "
     <div class="group" role="group" aria-label="Viewport presets">
       ${Object.values(PREVIEW_VIEWPORTS).map((vp) => `<button class="btn${vp.id === safeVp ? " active" : ""}" data-vp="${vp.id}">${vp.label}</button>`).join("")}
     </div>
+    <div class="group" role="group" aria-label="Surface theme">
+      <button class="btn" data-surface="sheer-white">Light Surface</button>
+      <button class="btn active" data-surface="ink-dark">Dark Surface</button>
+    </div>
     <div class="group">
       <label for="state-select" style="color:var(--color-muted,#94a3b8)">State:</label>
       <select id="state-select">
@@ -451,8 +636,18 @@ export function renderPreviewShellHtml({ manifest, staticAudit, initialState = "
       });
     });
 
+    let activeSurface = "ink-dark";
+    document.querySelectorAll("[data-surface]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-surface]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeSurface = btn.dataset.surface;
+        frame.contentWindow?.postMessage({ type: "pm-surface-theme", surface: activeSurface }, "*");
+      });
+    });
+
     stateSelect.addEventListener("change", () => {
-      frame.src = "/frame?state=" + encodeURIComponent(stateSelect.value) + "&t=" + Date.now();
+      frame.src = "/frame?state=" + encodeURIComponent(stateSelect.value) + "&surface=" + encodeURIComponent(activeSurface) + "&t=" + Date.now();
     });
 
     window.addEventListener("message", (event) => {
@@ -575,7 +770,8 @@ export async function createDevPreviewServer({
 
     if (pathname === "/frame") {
       const state = urlObj.searchParams.get("state") || "ready";
-      const html = renderFrameHtml({ manifest: target.manifest, tag: staticAudit.tag, state });
+      const surface = urlObj.searchParams.get("surface") || "ink-dark";
+      const html = renderFrameHtml({ manifest: target.manifest, tag: staticAudit.tag, state, surface });
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       res.end(html);
       return;

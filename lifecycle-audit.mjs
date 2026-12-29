@@ -1129,7 +1129,68 @@ export function auditLifecycleCheckout({
   };
 }
 
+export function auditAllPluginLifecycles({
+  pluginsDir = path.join(os.homedir(), ".agent", "skills", "total-recall", "plugins"),
+  registeredBrains,
+  expectedVersions,
+  gitRunner = defaultGitRunner,
+  probe = defaultTotalRecallJson,
+} = {}) {
+  const brains = registeredBrains !== undefined
+    ? registeredBrains
+    : defaultTotalRecallJson(["brain", "list", "--json"]);
+  const expected = expectedVersions ?? resolveExpectedVersions();
+
+  const results = [];
+  const checkSummary = {};
+  if (safeStat(pluginsDir)?.isDirectory()) {
+    const entries = fs.readdirSync(pluginsDir).filter((name) => !name.startsWith(".")).sort();
+    for (const name of entries) {
+      const candidate = path.join(pluginsDir, name);
+      const real = safeRealpath(candidate);
+      if (!real || !safeStat(real)?.isDirectory()) continue;
+      if (!safeStat(path.join(real, "plugin.json"))?.isFile()) continue;
+      const report = auditLifecycleCheckout({
+        pathArg: real,
+        registeredBrains: brains,
+        expectedVersions: expected,
+        gitRunner,
+        probe,
+      });
+      results.push(report);
+      for (const [checkName, checkResult] of Object.entries(report.checks)) {
+        if (!checkSummary[checkName]) checkSummary[checkName] = { pass: 0, fail: 0 };
+        if (checkResult.ok) checkSummary[checkName].pass += 1;
+        else checkSummary[checkName].fail += 1;
+      }
+    }
+  }
+
+  const compliant = results.filter((r) => r.ok).length;
+  const failedCount = results.length - compliant;
+  return {
+    ok: failedCount === 0,
+    total: results.length,
+    compliant,
+    failedCount,
+    checkSummary,
+    results,
+  };
+}
+
 export function formatLifecycleReport(report) {
+  if (Array.isArray(report?.results)) {
+    const lines = [
+      `Plugin lifecycle fleet audit: ${report.compliant}/${report.total} compliant (${report.failedCount} failed)`,
+    ];
+    for (const [checkName, counts] of Object.entries(report.checkSummary || {})) {
+      lines.push(`  ${checkName}: ${counts.pass}/${report.total} pass (${counts.fail} fail)`);
+    }
+    for (const item of report.results.filter((r) => !r.ok)) {
+      lines.push(`  [FAIL] ${item.pluginId}: ${item.failedChecks.join(", ")}`);
+    }
+    return lines;
+  }
   const lines = [
     `Plugin lifecycle audit (${report.pluginId}): ${report.ok ? "PASS" : "FAIL"} — ${report.checkout}`,
   ];

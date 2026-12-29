@@ -8,52 +8,52 @@
  */
 
 const STYLE = `
-  :host { display: block; background: var(--color-background, #0b1120); color: var(--color-text, #e2e8f0);
-    font: 14px/1.5 var(--font-body, system-ui, -apple-system, sans-serif); padding: 18px; box-sizing: border-box; max-width: 100%; overflow-x: hidden; }
+  :host { display: block; background: var(--ph-stage-bg, var(--color-background, #0b1120)); color: var(--ph-obj-ink, var(--color-text, #e2e8f0));
+    font: 14px/1.5 var(--ph-font-sans, var(--font-body, system-ui, -apple-system, sans-serif)); padding: 18px; box-sizing: border-box; max-width: 100%; overflow-x: hidden; overscroll-behavior: contain; }
   * { box-sizing: border-box; min-width: 0; }
   header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
-  h1 { margin: 0; font: 600 20px/1.2 inherit; color: var(--color-text, #e2e8f0); }
-  h2 { margin: 0 0 10px; font: 700 11px/1.2 inherit; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-muted, #94a3b8); }
-  h3 { margin: 0 0 8px; font: 600 14px/1.3 inherit; color: var(--color-text, #e2e8f0); }
+  h1 { margin: 0; font: 600 20px/1.2 inherit; color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); }
+  h2 { margin: 0 0 10px; font: 700 11px/1.2 inherit; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ph-obj-muted, var(--color-muted, #94a3b8)); }
+  h3 { margin: 0 0 8px; font: 600 14px/1.3 inherit; color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); }
   p { margin: 0 0 10px; }
-  label { display: flex; flex-direction: column; gap: 4px; font: 600 12px/1.2 inherit; color: var(--color-muted, #94a3b8); flex: 1 1 180px; }
-  .inline-check { flex-direction: row; align-items: center; gap: 8px; flex: 0 0 auto; min-height: 44px; color: var(--color-text, #e2e8f0); cursor: pointer; }
+  label { display: flex; flex-direction: column; gap: 4px; font: 600 12px/1.2 inherit; color: var(--ph-obj-muted, var(--color-muted, #94a3b8)); flex: 1 1 180px; }
+  .inline-check { flex-direction: row; align-items: center; gap: 8px; flex: 0 0 auto; min-height: 44px; color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); cursor: pointer; }
   .inline-check input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; flex: 0 0 auto; accent-color: var(--color-primary, #3b82f6); }
-  .muted { color: var(--color-muted, #94a3b8); font-size: 13px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; overflow-wrap: anywhere; }
+  .muted { color: var(--ph-obj-muted, var(--color-muted, #94a3b8)); font-size: 13px; }
+  .mono { font-family: var(--ph-font-mono, ui-monospace, SFMono-Regular, monospace); font-size: 12px; overflow-wrap: anywhere; }
   .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tab { min-height: 44px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--color-border, #334155); background: var(--color-surface, #0f172a);
-    color: var(--color-text, #e2e8f0); font: 600 13px/1 inherit; cursor: pointer; }
+  .tab { min-height: 44px; padding: 0 14px; border-radius: var(--ph-radius, 6px); border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); background: var(--ph-obj-bg, var(--color-surface, #0f172a));
+    color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); font: 600 13px/1 inherit; cursor: pointer; }
   .tab[aria-selected="true"] { background: var(--color-primary, #3b82f6); color: #ffffff; border-color: transparent; }
   .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .kpi-card { background: var(--color-surface, #0f172a); border: 1px solid var(--color-border, #334155); border-radius: 8px; padding: 12px; }
-  .kpi-val { font: 700 22px/1.2 inherit; color: var(--color-text, #e2e8f0); }
-  .kpi-lbl { font: 600 11px/1.3 inherit; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-muted, #94a3b8); margin-top: 2px; }
+  .kpi-card { background: var(--ph-obj-bg, var(--color-surface, #0f172a)); border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); border-radius: var(--ph-radius, 8px); padding: 12px; }
+  .kpi-val { font: 700 22px/1.2 inherit; color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); }
+  .kpi-lbl { font: 600 11px/1.3 inherit; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ph-obj-muted, var(--color-muted, #94a3b8)); margin-top: 2px; }
   .studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
-  .panel { background: var(--color-surface, #0f172a); border: 1px solid var(--color-border, #334155); border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+  .panel { background: var(--ph-obj-bg, var(--color-surface, #0f172a)); border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); border-radius: var(--ph-radius, 8px); padding: 16px; margin-bottom: 14px; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .meta-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
   .chip { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font: 600 11px/1.3 inherit;
-    border: 1px solid var(--color-border, #334155); background: var(--color-background, #0b1120); color: var(--color-muted, #94a3b8); }
+    border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); background: var(--ph-stage-bg, var(--color-background, #0b1120)); color: var(--ph-obj-muted, var(--color-muted, #94a3b8)); }
   .chip.tier-commercial { border-color: var(--color-warning, #facc15); color: var(--color-warning, #facc15); }
   .chip.tier-core { border-color: var(--color-accent, #38bdf8); color: var(--color-accent, #38bdf8); }
   .chip.brick { border-color: var(--color-success, #4ade80); color: var(--color-success, #4ade80); }
-  input[type="text"], input[type="search"], select { min-height: 44px; width: 100%; flex: 1 1 180px; padding: 8px 12px; border-radius: 6px;
-    border: 1px solid var(--color-border, #334155); background: var(--color-background, #0b1120); color: var(--color-text, #e2e8f0); font: 14px/1.4 inherit; }
-  [data-design-component="action-button"] { min-height: 44px; padding: 0 14px; border-radius: 6px; border: 0;
+  input[type="text"], input[type="search"], select { min-height: 44px; width: 100%; flex: 1 1 180px; padding: 8px 12px; border-radius: var(--ph-radius, 6px);
+    border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); background: var(--ph-stage-bg, var(--color-background, #0b1120)); color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); font: 14px/1.4 inherit; }
+  [data-design-component="action-button"] { min-height: 44px; padding: 0 14px; border-radius: var(--ph-radius, 6px); border: 0;
     background: var(--color-primary, #3b82f6); color: #ffffff; font: 600 12px/1 inherit; cursor: pointer; white-space: nowrap; }
-  [data-design-component="action-button"][data-variant="quiet"] { background: transparent; color: var(--color-text, #e2e8f0); border: 1px solid var(--color-border, #334155); }
+  [data-design-component="action-button"][data-variant="quiet"] { background: transparent; color: var(--ph-obj-ink, var(--color-text, #e2e8f0)); border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); }
   [data-design-component="action-button"]:disabled { opacity: 0.5; cursor: not-allowed; }
   [data-design-component="status-pill"] { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font: 700 11px/1.2 inherit; text-transform: uppercase; letter-spacing: 0.05em; }
   [data-design-component="status-pill"][data-state="ok"] { background: var(--color-success, #4ade80); color: #052e16; }
   [data-design-component="status-pill"][data-state="warn"] { background: var(--color-warning, #facc15); color: #2b2100; }
   [data-design-component="status-pill"][data-state="bad"] { background: var(--color-danger, #f87171); color: #2d0707; }
   [data-design-component="plugin-row"] { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px;
-    border-top: 1px solid var(--color-border, #334155); padding: 12px 0; }
+    border-top: 1px solid var(--ph-obj-border, var(--color-border, #334155)); padding: 12px 0; }
   [data-design-component="plugin-row"]:first-child { border-top: 0; padding-top: 0; }
-  [data-design-component="detail-box"] { margin: 10px 0 0; max-height: 360px; overflow: auto; padding: 12px; border-radius: 6px;
-    background: var(--color-background, #0b1120); border: 1px solid var(--color-border, #334155); font: 12px/1.45 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-  [data-design-component="notice"] { padding: 12px; border-radius: 6px; border: 1px solid var(--color-border, #334155); border-left: 3px solid var(--color-accent, #38bdf8); margin-bottom: 12px; overflow-wrap: anywhere; }
+  [data-design-component="detail-box"] { margin: 10px 0 0; max-height: 360px; overflow: auto; overscroll-behavior: contain; padding: 12px; border-radius: var(--ph-radius, 6px);
+    background: var(--ph-stage-bg, var(--color-background, #0b1120)); border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); font: 12px/1.45 var(--ph-font-mono, ui-monospace, monospace); white-space: pre-wrap; overflow-wrap: anywhere; }
+  [data-design-component="notice"] { padding: 12px; border-radius: var(--ph-radius, 6px); border: 1px solid var(--ph-obj-border, var(--color-border, #334155)); border-left: 3px solid var(--color-accent, #38bdf8); margin-bottom: 12px; overflow-wrap: anywhere; }
   [data-design-component="notice"][data-tone="bad"] { border-left-color: var(--color-danger, #f87171); }
   @media (max-width: 600px) {
     :host { padding: 12px; }
@@ -68,6 +68,7 @@ const ARCHETYPES = [
   "bundled-core",
   "brick-only",
   "import-bridge",
+  "workflow-home",
 ];
 
 const APP_TEMPLATES = ["ssss-app", "nextjs", "react", "flask"];
@@ -137,12 +138,26 @@ class PluginManagerHome extends HTMLElement {
   }
 
   set host(value) {
+    if (this._unsubTheme) { this._unsubTheme(); this._unsubTheme = null; }
     this._host = value;
+    if (value?.surface?.theme) {
+      const t = value.surface.theme();
+      this.dataset.theme = t?.darkMode ? "dark" : "light";
+    }
+    if (typeof value?.surface?.onThemeChange === "function") {
+      this._unsubTheme = value.surface.onThemeChange((next) => {
+        this.dataset.theme = next?.darkMode ? "dark" : "light";
+      });
+    }
     this.load();
   }
 
   get host() {
     return this._host;
+  }
+
+  disconnectedCallback() {
+    if (this._unsubTheme) { this._unsubTheme(); this._unsubTheme = null; }
   }
 
   connectedCallback() {
@@ -325,22 +340,55 @@ class PluginManagerHome extends HTMLElement {
     }
   }
 
-  async runLifecycleAudit() {
+  async runLifecycleAudit(all = false) {
     const target = this._auditTargetPlugin.trim() || "plugin-manager";
-    const res = await this.runAction(`Lifecycle audit (${target})`, "audit-lifecycle", ["--plugin", target, "--json"]);
+    const args = all ? ["--all", "--json"] : ["--plugin", target, "--json"];
+    const label = all ? "Fleet lifecycle audit" : `Lifecycle audit (${target})`;
+    const res = await this.runAction(label, "audit-lifecycle", args);
     if (res !== undefined) {
       this._lifeAudit = typeof res === "string" ? res : JSON.stringify(res, null, 2);
       this.paint();
     }
   }
 
-  async runDevStaticAudit() {
+  async runDevStaticAudit(all = false) {
     const target = this._auditTargetPlugin.trim() || "plugin-manager";
-    const res = await this.runAction(`Dev preview static check (${target})`, "dev", ["--plugin", target, "--check", "--json"]);
+    const args = all ? ["--check", "--all", "--json"] : ["--plugin", target, "--check", "--json"];
+    const label = all ? "Fleet Home UI surface check" : `Dev preview static check (${target})`;
+    const res = await this.runAction(label, "dev", args);
     if (res !== undefined) {
       this._devAudit = typeof res === "string" ? res : JSON.stringify(res, null, 2);
       this.paint();
     }
+  }
+
+  async pinFleetSummaryToHome() {
+    if (!this._host?.surface?.emitArtifact) {
+      this._notice = "Present Home surface bridge unavailable in this host.";
+      this.paint();
+      return;
+    }
+    const audit = this._audit;
+    const summary = audit ? `${audit.compliant}/${audit.total} plugins SKILL.md compliant` : "Plugin fleet status";
+    const artifactId = "art_plugin_manager_fleet";
+    await this._host.surface.emitArtifact({
+      id: artifactId,
+      sourcePlugin: "plugin-manager",
+      artifactType: "plugin-fleet-summary",
+      title: "Plugin Manager Fleet",
+      state: { total: audit?.total ?? null, compliant: audit?.compliant ?? null },
+      render: {
+        mode: "surface",
+        markup: `<div style="display:grid;gap:6px"><strong>Plugin Manager Fleet</strong><span style="font-size:12.5px;opacity:0.8">${summary}</span></div>`,
+        underglow: "auto",
+      },
+      lifecycle: { ephemeral: true, pinned: false, ttlSeconds: 3600 },
+    });
+    if (this._host.surface.promoteToHome) {
+      await this._host.surface.promoteToHome(artifactId);
+    }
+    this._notice = "Pinned fleet summary artifact to Present Home.";
+    this.paint();
   }
 
   installedPlugins() {
@@ -676,9 +724,14 @@ class PluginManagerHome extends HTMLElement {
       el("div", { class: "row" }, [
         el("button", { component: "action-button", disabled: this._loading, text: "Skill Audit", onclick: () => this.load() }),
         el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Visibility & PII Audit", onclick: () => this.runVisibilityAudit() }),
-        el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Lifecycle Audit", onclick: () => this.runLifecycleAudit() }),
+        el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Lifecycle Audit", onclick: () => this.runLifecycleAudit(false) }),
+        el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Audit All Lifecycles", onclick: () => this.runLifecycleAudit(true) }),
         el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Dependency Audit", onclick: () => this.runDependencyAudit() }),
-        el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Dev Preview Check", onclick: () => this.runDevStaticAudit() }),
+        el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Dev Preview Check", onclick: () => this.runDevStaticAudit(false) }),
+        el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Check All Home UIs", onclick: () => this.runDevStaticAudit(true) }),
+        this._host?.surface?.emitArtifact
+          ? el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Pin Summary to Home", onclick: () => this.pinFleetSummaryToHome() })
+          : null,
       ]),
       audit ? el("div", {}, [el("h3", { text: "SKILL.md Coverage" }), el("pre", { component: "detail-box", text: JSON.stringify(audit, null, 2) })]) : null,
       this._visAudit ? el("div", { style: "margin-top:12px" }, [el("h3", { text: "Visibility & Commercial IP Audit" }), el("pre", { component: "detail-box", text: this._visAudit })]) : null,

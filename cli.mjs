@@ -11,11 +11,11 @@ import { parseArgs } from "node:util";
 import { liveDependencyInventory } from "./dependency-inventory.mjs";
 import { finalizeDependency, migrateDependency } from "./dependency-migration.mjs";
 import { creationArgs, supportsManagedLifecycle, resumePrivateArgs } from "./repository-init.mjs";
-import { auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
+import { auditAllPluginLifecycles, auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
 import { inspectAppBricks, scaffoldApp, upgradeAppBricks } from "./app-scaffold.mjs";
 import { discoverUnifiedPlugins, formatDiscoveryReport } from "./discovery.mjs";
 import { formatPublishReport, publishModelAPlugin } from "./publish-model-a.mjs";
-import { auditPreviewStatic, createDevPreviewServer, resolvePreviewTarget } from "./dev-preview.mjs";
+import { auditAllPreviewStatic, auditPreviewStatic, createDevPreviewServer, resolvePreviewTarget } from "./dev-preview.mjs";
 import {
   getWorkflowHome,
   listWorkflowHomes,
@@ -198,11 +198,15 @@ function auditLifecycle(args) {
         ...DEPENDENCY_OPTIONS,
         path: { type: "string" },
         plugin: { type: "string" },
+        all: { type: "boolean" },
         "release-receipt": { type: "string" },
       },
     });
     if (values.help) {
-      return console.log("Usage: total-recall plugin-manager audit-lifecycle [--path PATH | --plugin ID] [--release-receipt ID] [--json]");
+      return console.log("Usage: total-recall plugin-manager audit-lifecycle [--path PATH | --plugin ID | --all] [--release-receipt ID] [--json]");
+    }
+    if (values.all && (values.path !== undefined || values.plugin !== undefined || values["release-receipt"] !== undefined)) {
+      throw new Error("--all cannot be combined with --path, --plugin, or --release-receipt");
     }
     if (values.path !== undefined && !values.path.trim()) {
       throw new Error("--path must be a non-empty path");
@@ -210,11 +214,13 @@ function auditLifecycle(args) {
     if (values.plugin !== undefined && !values.plugin.trim()) {
       throw new Error("--plugin must be a non-empty plugin ID");
     }
-    const report = auditLifecycleCheckout({
-      pathArg: values.path,
-      pluginId: values.plugin,
-      releaseReceipt: values['release-receipt'],
-    });
+    const report = values.all
+      ? auditAllPluginLifecycles()
+      : auditLifecycleCheckout({
+          pathArg: values.path,
+          pluginId: values.plugin,
+          releaseReceipt: values['release-receipt'],
+        });
     if (!report.ok && process.env.TR_PLUGIN_COMMAND_MODE !== "composable") {
       process.exitCode = 1;
     }
@@ -443,10 +449,26 @@ async function runDevPreview(args) {
         plugin: { type: "string" },
         port: { type: "string" },
         check: { type: "boolean" },
+        all: { type: "boolean" },
       },
     });
     if (values.help) {
-      return console.log("Usage: total-recall plugin-manager dev [--path PATH | --plugin ID] [--port N] [--check] [--json]");
+      return console.log("Usage: total-recall plugin-manager dev [--path PATH | --plugin ID | --check --all] [--port N] [--check] [--json]");
+    }
+    if (values.all && !values.check) {
+      throw new Error("--all requires --check");
+    }
+    if (values.all && (values.path !== undefined || values.plugin !== undefined)) {
+      throw new Error("--all cannot be combined with --path or --plugin");
+    }
+    if (values.check && values.all) {
+      const report = auditAllPreviewStatic();
+      if (!report.ok && process.env.TR_PLUGIN_COMMAND_MODE !== "composable") process.exitCode = 1;
+      return dependencyResult(values, report, [
+        `Dev preview fleet static check: ${report.compliant}/${report.total} compliant (${report.failedCount} failed)`,
+        `  Present Home surface readiness: phVars=${report.surfaceSummary.usesPhVars}/${report.total}, boundedScroll=${report.surfaceSummary.hasBoundedScroll}/${report.total}, hostSurface=${report.surfaceSummary.usesHostSurface}/${report.total}, responsive=${report.surfaceSummary.responsiveReady}/${report.total}`,
+        ...report.results.filter((r) => !r.ok).map((r) => `  [FAIL] ${r.pluginId}: ${r.issues.join("; ")}`),
+      ]);
     }
     if (values.check) {
       const target = resolvePreviewTarget({ pathArg: values.path, pluginId: values.plugin });
