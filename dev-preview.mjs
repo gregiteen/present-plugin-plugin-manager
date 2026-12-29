@@ -33,6 +33,17 @@ const SOCIAL_PROOF_PATTERNS = [
   /\bdownload_count\b/i,
 ];
 
+const PRESENT_HOME_SUBSTRATE_PATTERNS = [
+  /\b(?:present-home|vibebrain-remote)\s+canvas\b/i,
+  /["'](?:present-home|vibebrain-remote)["']\s*,\s*["']canvas["']/i,
+  /\/api\/(?:present-home|vibebrain-remote)\/canvas\b/i,
+  /\bpresent-canvas\.json\b/i,
+  /\.promoteToHome\s*\(/,
+  /\bpromoteToHome\s*\?\.\s*\(/,
+];
+
+const PRESENT_HOME_IDS = new Set(["present-home", "vibebrain-remote"]);
+
 export function resolvePreviewTarget({
   pathArg = null,
   pluginId = null,
@@ -116,7 +127,7 @@ export function auditSurfaceReadiness(moduleSource = "") {
   const src = String(moduleSource || "");
   const usesPhVars = /--ph-[a-z0-9-]+/i.test(src);
   const hasBoundedScroll = /overscroll-behavior\s*:\s*contain/i.test(src);
-  const usesHostSurface = /(?:\b(?:this\.)?_?host|\bvalue)\??\.surface\b|\bsurface\??\.(?:theme|onThemeChange|emitArtifact|promoteToHome|transferArtifact)\b/i.test(src);
+  const usesHostSurface = /(?:\b(?:this\.)?_?host|\bvalue)\??\.surface\b|\bsurface\??\.(?:theme|onThemeChange|transferArtifact)\b/i.test(src);
   const responsiveReady = !/min-width\s*:\s*(?:[4-9]\d{2}|[1-9]\d{3})px/i.test(src);
   return {
     usesPhVars,
@@ -218,6 +229,14 @@ export function auditPreviewStatic(checkoutDir, manifest) {
             break;
           }
         }
+        if (!PRESENT_HOME_IDS.has(manifest.id)) {
+          for (const pat of PRESENT_HOME_SUBSTRATE_PATTERNS) {
+            if (pat.test(moduleSource)) {
+              issues.push(`Present Home clean-substrate violation: ${homeEl.module} pushes telemetry or artifacts onto Present Home (${pat.source}); keep all plugin telemetry inside this plugin's own Home.`);
+              break;
+            }
+          }
+        }
       }
     }
   }
@@ -231,7 +250,7 @@ export function auditPreviewStatic(checkoutDir, manifest) {
       warnings.push("Home UI does not declare overscroll-behavior: contain for bounded Plugin Home scrolling.");
     }
     if (!surfaceReadiness.usesHostSurface) {
-      warnings.push("Home UI does not integrate host.surface (theme sync / PresentArtifactEnvelope promotion).");
+      warnings.push("Home UI does not integrate host.surface (light/dark theme sync).");
     }
     if (!surfaceReadiness.responsiveReady) {
       warnings.push("Home UI contains a fixed min-width > 390px that may overflow on mobile.");
@@ -537,9 +556,6 @@ export function renderFrameHtml({ manifest, tag, state = "ready", surface = "ink
           const idx = previewArtifacts.findIndex((a) => a?.id === id);
           if (idx >= 0) previewArtifacts.splice(idx, 1);
           return { ok: true, previewFixture: true, removed: id };
-        },
-        async promoteToHome(artifactId) {
-          return { ok: true, previewFixture: true, promoted: artifactId };
         },
         async transferArtifact(artifactId, targetPluginId) {
           return { ok: true, previewFixture: true, transferred: artifactId, targetPluginId };

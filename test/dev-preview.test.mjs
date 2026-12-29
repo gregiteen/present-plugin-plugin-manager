@@ -66,14 +66,14 @@ test("auditSurfaceReadiness detects missing Present Home surface requirements an
   }
 });
 
-test("auditPreviewStatic blocks password inputs outside auth and social-proof metrics", () => {
+test("auditPreviewStatic blocks password inputs outside auth, social-proof metrics, and cross-plugin Present Home pushes", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "pm-dev-audit-"));
   try {
     fs.mkdirSync(path.join(tmp, "ui"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "DESIGN.md"), "---\npalette:\n  background: \"#0b1120\"\n---\n# Tokens\n");
     fs.writeFileSync(
       path.join(tmp, "ui", "home.js"),
-      `class BadHome extends HTMLElement { render() { return '<input type="password" />' + data.stargazers_count; } }\ncustomElements.define("bad-home", BadHome);`,
+      `class BadHome extends HTMLElement { async render() { await this.host.surface.promoteToHome("x"); return '<input type="password" />' + data.stargazers_count; } }\ncustomElements.define("bad-home", BadHome);`,
     );
     const manifest = {
       id: "bad-plugin",
@@ -83,6 +83,7 @@ test("auditPreviewStatic blocks password inputs outside auth and social-proof me
     assert.equal(report.ok, false);
     assert.ok(report.issues.some((i) => i.includes("Credential isolation violation")));
     assert.ok(report.issues.some((i) => i.includes("Zero social-proof violation")));
+    assert.ok(report.issues.some((i) => i.includes("Present Home clean-substrate violation")));
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

@@ -848,3 +848,71 @@ test("unified conformance check catches fabrication, uncovered SSSS chunks, ambi
   assert.equal(presentReport.checks.conformance.ok, true, presentReport.checks.conformance.issues.join("; "));
   assert.equal(presentReport.ok, true);
 });
+
+test("Present Home clean-substrate conformance rejects cross-plugin canvas pushes and promoteToHome while allowing present-home itself", (t) => {
+  const offendingDir = makeFixture(t, {
+    pluginJson: {
+      id: "project-telemetry-demo",
+      name: "Project Telemetry Demo",
+      version: "0.1.0",
+      license: "MIT",
+      distribution: { tier: "open", license: "open" },
+      reuse: {
+        commands: ["present present-home canvas"],
+        owned: "Bad cross-plugin canvas push.",
+      },
+      ui: {
+        home: "home",
+        design_tokens: "DESIGN.md",
+        elements: [{ id: "home", kind: "panel", tag: "demo-home", module: "ui/home.js" }],
+      },
+      skills: [{ id: "project-telemetry-demo", path: "./skills/demo/SKILL.md" }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(offendingDir, "ui", "home.js"),
+    `export default class DemoHome extends HTMLElement { async pin() { await this.host.surface.promoteToHome("art-1"); } }\n`
+  );
+  initGitRepo(offendingDir);
+
+  const offendingReport = auditLifecycleCheckout({
+    pathArg: offendingDir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: offendingDir, exists: true }],
+  });
+  assert.equal(offendingReport.ok, false);
+  assert.ok(offendingReport.failedChecks.includes("conformance"));
+  const issuesText = offendingReport.checks.conformance.issues.join("\n");
+  assert.match(issuesText, /manifest\.reuse\.commands must not invoke the Present Home canvas operation/);
+  assert.match(issuesText, /Present Home clean-substrate violation in ui\/home\.js/);
+
+  // present-home itself owns its canvas and is exempt
+  const ownerDir = makeFixture(t, {
+    pluginJson: {
+      id: "present-home",
+      name: "Present Home",
+      version: "0.4.1",
+      license: "MIT",
+      distribution: { tier: "core", license: "open" },
+      ui: {
+        home: "home",
+        design_tokens: "DESIGN.md",
+        elements: [{ id: "home", kind: "panel", tag: "present-home-panel", module: "ui/home.js" }],
+      },
+      skills: [{ id: "present-home", path: "./skills/demo/SKILL.md" }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(ownerDir, "ui", "home.js"),
+    `export default class PresentHomePanel extends HTMLElement { url() { return "/api/present-home/canvas"; } }\n`
+  );
+  initGitRepo(ownerDir);
+
+  const ownerReport = auditLifecycleCheckout({
+    pathArg: ownerDir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: ownerDir, exists: true }],
+  });
+  assert.equal(ownerReport.checks.conformance.ok, true, ownerReport.checks.conformance.issues.join("; "));
+  assert.equal(ownerReport.ok, true);
+});

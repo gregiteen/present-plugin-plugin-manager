@@ -1066,6 +1066,34 @@ export function checkConformance(checkoutReal, manifest, manifestError) {
     issues.push("UNLICENSED plugin cannot declare distribution.license=\"open\" or distribution.tier=\"core\"");
   }
 
+  // 9. Present Home clean-substrate isolation (zero cross-plugin telemetry pushes onto Present Home).
+  if (manifest.id !== "present-home" && manifest.id !== "vibebrain-remote") {
+    const reuseCmds = Array.isArray(manifest.reuse?.commands) ? manifest.reuse.commands : [];
+    if (reuseCmds.some((c) => typeof c === "string" && /\b(?:present-home|vibebrain-remote)\s+canvas\b/i.test(c))) {
+      issues.push("Present Home clean-substrate violation: manifest.reuse.commands must not invoke the Present Home canvas operation; keep plugin telemetry inside this plugin's own Home");
+    }
+    const substratePatterns = [
+      /\b(?:present-home|vibebrain-remote)\s+canvas\b/i,
+      /["'](?:present-home|vibebrain-remote)["']\s*,\s*["']canvas["']/i,
+      /\/api\/(?:present-home|vibebrain-remote)\/canvas\b/i,
+      /["'`][^"'`\n]*present-canvas\.json\b/i,
+      /\.promoteToHome\s*\(/,
+      /\bpromoteToHome\s*\?\.\s*\(/,
+    ];
+    const runtimeFiles = ownedFiles.filter((rel) => {
+      const norm = rel.replace(/\\/g, "/");
+      return /\.(?:m?js)$/.test(norm) && !norm.startsWith("test/") && !norm.startsWith("docs/");
+    });
+    for (const rel of runtimeFiles) {
+      const full = resolveConfinedFile(checkoutReal, path.join(checkoutReal, rel));
+      if (!full.found) continue;
+      const src = fs.readFileSync(full.found, "utf8");
+      if (substratePatterns.some((pat) => pat.test(src))) {
+        issues.push(`Present Home clean-substrate violation in ${rel}: non-present-home plugins must keep telemetry in their own Plugin Home and never push to Present Home canvas or promoteToHome`);
+      }
+    }
+  }
+
   return {
     ok: issues.length === 0,
     issues,

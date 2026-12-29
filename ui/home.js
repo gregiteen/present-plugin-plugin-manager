@@ -362,35 +362,6 @@ class PluginManagerHome extends HTMLElement {
     }
   }
 
-  async pinFleetSummaryToHome() {
-    if (!this._host?.surface?.emitArtifact) {
-      this._notice = "Present Home surface bridge unavailable in this host.";
-      this.paint();
-      return;
-    }
-    const audit = this._audit;
-    const summary = audit ? `${audit.compliant}/${audit.total} plugins SKILL.md compliant` : "Plugin fleet status";
-    const artifactId = "art_plugin_manager_fleet";
-    await this._host.surface.emitArtifact({
-      id: artifactId,
-      sourcePlugin: "plugin-manager",
-      artifactType: "plugin-fleet-summary",
-      title: "Plugin Manager Fleet",
-      state: { total: audit?.total ?? null, compliant: audit?.compliant ?? null },
-      render: {
-        mode: "surface",
-        markup: `<div style="display:grid;gap:6px"><strong>Plugin Manager Fleet</strong><span style="font-size:12.5px;opacity:0.8">${summary}</span></div>`,
-        underglow: "auto",
-      },
-      lifecycle: { ephemeral: true, pinned: false, ttlSeconds: 3600 },
-    });
-    if (this._host.surface.promoteToHome) {
-      await this._host.surface.promoteToHome(artifactId);
-    }
-    this._notice = "Pinned fleet summary artifact to Present Home.";
-    this.paint();
-  }
-
   installedPlugins() {
     const auditRows = Array.isArray(this._audit?.plugins) ? this._audit.plugins : [];
     const base = auditRows.length
@@ -729,9 +700,6 @@ class PluginManagerHome extends HTMLElement {
         el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Dependency Audit", onclick: () => this.runDependencyAudit() }),
         el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Dev Preview Check", onclick: () => this.runDevStaticAudit(false) }),
         el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Check All Home UIs", onclick: () => this.runDevStaticAudit(true) }),
-        this._host?.surface?.emitArtifact
-          ? el("button", { component: "action-button", "data-variant": "quiet", disabled: this._loading, text: "Pin Summary to Home", onclick: () => this.pinFleetSummaryToHome() })
-          : null,
       ]),
       audit ? el("div", {}, [el("h3", { text: "SKILL.md Coverage" }), el("pre", { component: "detail-box", text: JSON.stringify(audit, null, 2) })]) : null,
       this._visAudit ? el("div", { style: "margin-top:12px" }, [el("h3", { text: "Visibility & Commercial IP Audit" }), el("pre", { component: "detail-box", text: this._visAudit })]) : null,
