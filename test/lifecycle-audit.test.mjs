@@ -973,3 +973,46 @@ test("auditLifecycleCheckout fails skills check when declared CLI subcommands ar
   assert.deepEqual(passedReport.checks.skills.undocumentedSubcommands, []);
   assert.equal(passedReport.checks.skills.versionMismatch, null);
 });
+
+test("auditLifecycleCheckout rejects seeded telemetry object properties but allows dotted property reads in ternaries", (t) => {
+  const dir = makeFixture(t, {
+    pluginJson: {
+      id: "telemetry-demo",
+      name: "Telemetry Demo",
+      version: "0.1.0",
+      ui: {
+        home: "home",
+        design_tokens: "DESIGN.md",
+        elements: [{ id: "home", kind: "panel", tag: "tr-telemetry-demo", module: "ui/home.js" }],
+      },
+      skills: [{ id: "telemetry-demo", path: "./skills/demo/SKILL.md" }],
+    },
+  });
+  fs.writeFileSync(
+    path.join(dir, "ui", "home.js"),
+    `export default class TelemetryDemo extends HTMLElement { seed() { return { usedPercent: 42 }; } }\n`
+  );
+  initGitRepo(dir);
+
+  const seededReport = auditLifecycleCheckout({
+    pathArg: dir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: dir, exists: true }],
+  });
+  assert.equal(seededReport.checks.conformance.ok, false);
+  assert.match(seededReport.checks.conformance.issues.join("\n"), /seeded literal values/);
+
+  fs.writeFileSync(
+    path.join(dir, "ui", "home.js"),
+    `export default class TelemetryDemo extends HTMLElement { calc(row) { return typeof row.memory?.usedPercent === "number" ? row.memory?.usedPercent : 0; } }\n`
+  );
+  execFileSync("git", ["-C", dir, "add", "ui/home.js"], { stdio: "ignore" });
+  execFileSync("git", ["-C", dir, "commit", "-q", "-m", "use dotted read in ternary"], { stdio: "ignore" });
+
+  const ternaryReport = auditLifecycleCheckout({
+    pathArg: dir,
+    expectedVersions: EXPECTED,
+    registeredBrains: [{ kind: "project", path: dir, exists: true }],
+  });
+  assert.equal(ternaryReport.checks.conformance.ok, true, ternaryReport.checks.conformance.issues.join("; "));
+});

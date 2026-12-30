@@ -986,7 +986,7 @@ export function checkConformance(checkoutReal, manifest, manifestError) {
       const modCheck = resolveConfinedFile(checkoutReal, path.resolve(checkoutReal, homeEl.module.trim()));
       if (modCheck.found) {
         const homeSource = fs.readFileSync(modCheck.found, "utf8");
-        if (/\b(?:hostname|loadAvg|usedPercent|uptimeSeconds)\s*:\s*(?:["'][^"']+["']|\[\s*\d|\d)/.test(homeSource)) {
+        if (/(?<!\.)\b(?:hostname|loadAvg|usedPercent|uptimeSeconds)\s*:\s*(?:["'][^"']+["']|\[\s*\d|\d)/.test(homeSource)) {
           issues.push("Home module initializes live telemetry fields with seeded literal values");
         }
         if (/(?:\|\||\?\?)\s*['"](?:Up to date|Synced|Repository Active|ONLINE|Healthy|Connected|All good|OK)['"]/.test(homeSource)) {
