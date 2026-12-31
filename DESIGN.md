@@ -19,4 +19,4 @@ components:
 ---
 # Plugin Manager Design Tokens
 
-Slate operational console (`#0b1120` canvas, `#0f172a` surface, `#334155` border, `#e2e8f0` foreground, `#3b82f6` primary accent) inheriting Present Home `--ph-*` shared generative surface tokens (`sheer-white` light and `ink-dark` dark modes), bounded `overscroll-behavior: contain` scroll containers, and `host.surface` artifact promotion for managing installed Present plugins, discovery, peer sharing, skill compliance, and fleet audits.
+The legacy operational console uses the slate palette above. The scoped Present Home panel uses shared `--ph-*` material and ink tokens, `--glass-radius-card` / `--glass-radius-button` rounded rectangles, soft gray light/dark fallback materials and a distinctive blue accent. Four icon-led tabs lead to searchable installed/catalog tiles, an owner capability preview and skill health. Technical details expand on demand; 44px touch targets and reduced-motion support are built in. The selected scoped host is authoritative: unavailable scopes clear prior data and lifecycle writes remain in the owning CLI. Bounded `overscroll-behavior: contain` applies to both surfaces.

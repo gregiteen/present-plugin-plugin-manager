@@ -63,6 +63,26 @@
     "answers_help": true,
     "subcommands": [
       {
+        "name": "home-inventory",
+        "description": "Minimized, offline, selected-owner native Home inventory and catalog",
+        "effect": "read",
+        "output": "json",
+        "args": [{"name":"catalog","flag":"--catalog","type":"boolean","label":"Include offline bundled catalog"}]
+      },
+      {
+        "name":"home-health",
+        "description":"Minimized selected-owner skill health for native Home",
+        "effect":"read",
+        "output":"json"
+      },
+      {
+        "name":"home-compose",
+        "description":"Preview capabilities for a selected installed owner, without arbitrary paths or execution",
+        "effect":"read",
+        "output":"json",
+        "args":[{"name":"owner","flag":"--owner","type":"string","required":true,"label":"Installed owner plugin ID"}]
+      },
+      {
         "name": "status",
         "description": "Show implemented Plugin Manager subcommands",
         "effect": "read",
@@ -787,6 +807,7 @@
     "command": "status",
     "refresh_seconds": 60
   },
+  "native_home_reads": ["home-inventory", "home-health", "home-compose"],
   "ui": {
     "home": "home",
     "design_tokens": "DESIGN.md",
@@ -796,6 +817,7 @@
         "kind": "panel",
         "tag": "tr-plugin-manager-home",
         "module": "ui/home.js",
+        "props": { "host": { "type": "object", "required": true } },
         "description": "Plugin Manager lifecycle, visibility, and SKILL.md coverage console"
       }
     ]

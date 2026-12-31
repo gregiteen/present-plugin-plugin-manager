@@ -56,6 +56,9 @@ The native Plugin Home is the primary product surface for each plugin, not a sec
 - `present plugin-manager status --json` — list implemented subcommands.
 - `present plugin-manager create <id> [--tier core|open|commercial] [--archetype capability-app|service-connector|commercial-managed|bundled-core|brick-only|import-bridge|workflow-home] [--spec PATH] [--local-only] [--public]` — scaffold a new plugin from `PluginSpec v1` and canonical archetypes.
 - `present plugin-manager workflow-home <list|create|info|remove> [...] [--json]` — manage declarative workflow-only Homes.
+- `present plugin-manager home-inventory [--catalog] --json` — minimized offline plugin inventory for the scoped native Home; no network or user-supplied paths.
+- `present plugin-manager home-health --json` — minimized selected-owner skill audit counts and affected plugin IDs.
+- `present plugin-manager home-compose --owner ID --json` — installed-owner preview only; rejects paths, arbitrary spec files, unrelated flags and mutations.
 - `present plugin-manager composition-preview --goal "goal" [--owner ID] [--spec FILE| -] --json` — read-only suggestions and validation of existing WorkflowHomeSpec references and preview-only dependency requirements. Uses Composable CLI operation library and actual bundled versions. External dependencies need explicit pins; no workflow execution, installs, copies, or persistence.
 - `present plugin-manager scaffold-app <name> [--template ssss-app|nextjs|react|flask] [--bricks ID,...] [--check DIR] [--upgrade DIR] [--json]` — scaffold or verify a multi-brick standalone application.
 - `present plugin-manager search [query] [--tier core|open|commercial] [--channel installed|bundled|official|community|peer] [--bricks-only] [--offline] [--json]` — unified Model A discovery (zero social-proof sorting).

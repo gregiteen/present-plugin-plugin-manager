@@ -60,9 +60,7 @@ function extractSkillVersion(markdown) {
   return top?.[1]?.trim() || null;
 }
 
-function auditSkills(args) {
-  const json = args.includes("--json");
-  const strict = args.includes("--strict");
+function readSkillAudit(strict = false) {
   const pluginsDir = path.join(os.homedir(), ".agent", "skills", "total-recall", "plugins");
   const missing = [];
   const stale = [];
@@ -135,7 +133,13 @@ function auditSkills(args) {
   }
 
   const ok = missing.length === 0 && (!strict || stale.length === 0);
-  const report = { ok, total, compliant: total - missing.length, missing, staleCount: stale.length, stale };
+  return { ok, total, compliant: total - missing.length, missing, staleCount: stale.length, stale };
+}
+
+function auditSkills(args) {
+  const json = args.includes("--json");
+  const report = readSkillAudit(args.includes("--strict"));
+  const { ok, total, missing, stale } = report;
   if (json) {
     console.log(JSON.stringify(report, null, 2));
   } else {
@@ -680,7 +684,52 @@ function runCompositionPreview(args) {
   } catch(error) { return dependencyFailure(args,error); }
 }
 
+// Dedicated native reads. Do not expose the general CLI's file, online,
+// provisioning, or repository flags to a scoped browser.
+export function parseHomeReadArgs(operation, args) {
+  if (!Array.isArray(args) || args.some(arg => typeof arg !== "string")) throw new Error("Invalid native Home arguments");
+  const input = args.filter(arg=>arg!=="--json");
+  if (args.length - input.length > 1) throw new Error("Duplicate output flag");
+  if (operation==="home-inventory" && (input.length===0 || (input.length===1 && input[0]==="--catalog"))) return {catalog:input.length===1};
+  if (operation==="home-health" && input.length===0) return {};
+  if (operation==="home-compose" && input.length===2 && input[0]==="--owner" && /^[a-z][a-z0-9-]{1,62}$/.test(input[1])) return {owner:input[1]};
+  throw new Error("Invalid native Home arguments");
+}
+const homeText=(value,limit=240)=>typeof value==="string"?value.slice(0,limit):"";
+const homePlugin = p => ({
+  id:homeText(p.id,64), name:homeText(p.name,80), version:homeText(p.version,40),
+  description:homeText(p.description,420), license:homeText(p.license,40), tier:homeText(p.tier,20),
+  bundled:p.bundled===true, installed:p.installed===true,
+  use_cases:(p.use_cases||[]).slice(0,30).map(v=>homeText(v,80)),
+  subcommands:(p.subcommands||[]).slice(0,30).map(v=>homeText(typeof v==="string"?v:v?.name,64))
+});
+async function nativeHomeRead(operation,args) {
+  try {
+    const input=parseHomeReadArgs(operation,args);
+    let result;
+    if(operation==="home-health"){
+      const a=readSkillAudit();
+      result={ok:true,total:a.total,compliant:a.compliant,staleCount:a.staleCount,
+        missing:a.missing.map(p=>({id:homeText(p.id,64)})),stale:a.stale.map(p=>({id:homeText(p.id,64)}))};
+    }else if(operation==="home-inventory"){
+      const a=await discoverUnifiedPlugins({offline:true,channel:input.catalog?null:"installed"});
+      result={ok:true,plugins:a.plugins.slice(0,500).map(homePlugin)};
+    }else{
+      const a=await discoverUnifiedPlugins({offline:true,channel:"installed"});
+      if(!a.plugins.some(p=>p.id===input.owner&&p.installed===true)) throw new Error("Select an installed owner");
+      const c=liveCompositionPreview({owner:input.owner});
+      result={ok:true,status:homeText(c.status,80),reuse:(c.reuse||[]).slice(0,30).map(r=>({plugin:homeText(r.plugin,64),operation:homeText(r.operation,64),status:homeText(r.status,80)})),suggestions:(c.suggestions||[]).slice(0,12).map(p=>({
+        label:homeText(p.label,120),stages:(p.stages||[]).slice(0,20).map(s=>({purpose:homeText(s.purpose,160),plugin:homeText(s.plugin,64),status:homeText(s.status,80)}))
+      }))};
+    }
+    return dependencyResult({json:true},result,[]);
+  }catch(error){return dependencyFailure(args,error);}
+}
+
 const IMPLEMENTED = {
+  "home-inventory": args => nativeHomeRead("home-inventory",args),
+  "home-health": args => nativeHomeRead("home-health",args),
+  "home-compose": args => nativeHomeRead("home-compose",args),
   create: createManagedPlugin,
   "workflow-home": runWorkflowHome,
   "composition-preview": runCompositionPreview,
