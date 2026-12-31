@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 // Isolated registry, no real GitHub, no globally installed fixture.
 const core = process.env.TR_CREATOR_CORE_ROOT;
 const pm = process.env.TR_CREATOR_PM_ROOT;
+const manager = process.env.TR_CREATOR_PLUGIN_MANAGER_ROOT;
 test('managed creator provisions actual owner contracts in an isolated local repository', {
   skip: !core ? 'requires explicit Core source root' : false,
 }, async t => {
@@ -113,6 +114,14 @@ test('managed creator provisions actual owner contracts in an isolated local rep
   fs.mkdirSync(binDir);
   const bin = path.join(runtimeRoot, 'bin', 'total-recall.mjs');
   fs.symlinkSync(bin, path.join(binDir, 'total-recall'));
+  if (manager) {
+    const source=fs.realpathSync(manager), destination=path.join(pluginDir,'plugin-manager');
+    assert.equal(fs.lstatSync(destination).isSymbolicLink(),false);
+    for(const entry of fs.readdirSync(source,{withFileTypes:true})) {
+      if(entry.isFile() && (/\.mjs$/.test(entry.name)||['plugin.json','package.json','package-lock.json','README.md','DESIGN.md','LICENSE'].includes(entry.name))) fs.copyFileSync(path.join(source,entry.name),path.join(destination,entry.name));
+      else if(entry.isDirectory()&&['skills','ui'].includes(entry.name)) fs.cpSync(path.join(source,entry.name),path.join(destination,entry.name),{recursive:true});
+    }
+  }
   const delegatedRepo = path.join(tmp, 'tr-plugin-delegated-fixture');
   const run = spawnSync(process.execPath, [bin, 'plugin-manager', 'create', 'delegated-fixture', '--repo-dir', delegatedRepo, '--local-only', '--no-install'], {
     cwd: tmp, encoding: 'utf8', timeout: 60000,
@@ -122,4 +131,33 @@ test('managed creator provisions actual owner contracts in an isolated local rep
   assert.ok(readRegisteredProjects(brain).some(row => row.path === delegatedRepo && row.project_id));
   assert.equal(fs.readdirSync(path.join(delegatedRepo, 'docs/projects/in-progress/DELEGATED_FIXTURE')).length, 5);
   assert.equal(fs.existsSync(path.join(pluginDir, 'delegated-fixture')), false);
+  const branded=JSON.parse(fs.readFileSync(path.join(delegatedRepo,'plugin.json'),'utf8'));
+  assert.equal(branded.branding.logo,'ui/logo.svg');
+  assert.equal(branded.branding.tokens.version,1);
+  assert.equal(branded.ui.home,'home');
+  assert.deepEqual(branded.native_home_reads,['status']);
+  assert.deepEqual(branded.cli.subcommands.find(c=>c.name==='status').args,[]);
+  assert.ok(fs.existsSync(path.join(delegatedRepo,'ui/home.js')));
+  assert.match(fs.readFileSync(path.join(delegatedRepo, 'ui/logo.svg'),'utf8'),/<path /);
+  const count=readRegisteredProjects(brain).length;
+  const again=spawnSync(process.execPath,[bin,'plugin-manager','create','delegated-fixture','--repo-dir',delegatedRepo,'--local-only','--no-install'],{cwd:tmp,encoding:'utf8',timeout:60000,env:{...process.env,HOME:tmp,PATH:binDir+path.delimiter+process.env.PATH,TR_REPOSITORIES_ROOT:tmp}});
+  assert.notEqual(again.status,0);
+  assert.equal(readRegisteredProjects(brain).length,count,'repeat does not create second project');
+  const alternate=path.join(tmp,'other-owner');
+  const invalid=spawnSync(process.execPath,[bin,'plugin-manager','create','alternate-fixture','--repo-dir',alternate,'--local-only','--no-install'],{cwd:tmp,encoding:'utf8',timeout:60000,env:{...process.env,HOME:tmp,PATH:binDir+path.delimiter+process.env.PATH,TR_REPOSITORIES_ROOT:tmp}});
+  assert.notEqual(invalid.status,0);
+  assert.ok(!fs.existsSync(alternate));
+  assert.equal(readRegisteredProjects(brain).length,count);
+  const {generateCreationBrand}=await import('../creation-brand.mjs');
+  const previousRoot=process.env.TR_REPOSITORIES_ROOT;process.env.TR_REPOSITORIES_ROOT=tmp;
+  try{
+    let installed=false;
+    await assert.rejects(createPlugin(['failure-fixture','--managed-lifecycle','--managed-branding','--no-install'],{
+      brandFactory:generateCreationBrand,
+      provision:async()=>{throw Error('fixture provisioning failure')},
+      install:async()=>{installed=true}
+    }),/project provisioning incomplete/);
+    assert.equal(installed,false);assert.equal(readRegisteredProjects(brain).length,count);
+    assert.ok(fs.existsSync(path.join(tmp,'tr-plugin-failure-fixture','ui/logo.svg')),'retained reversible local scaffold');
+  }finally{if(previousRoot===undefined)delete process.env.TR_REPOSITORIES_ROOT;else process.env.TR_REPOSITORIES_ROOT=previousRoot;}
 });

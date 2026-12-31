@@ -3,7 +3,7 @@ import { loadPluginSpecFile, resolveTierAndArchetype, specToCreateArgs } from '.
 
 // Plugin Manager owns creation intent; Core owns the scaffold and GitHub adapter.
 export function supportsManagedLifecycle(help) {
-  return typeof help === 'string' && /--managed-lifecycle\s+Require complete SSSS, Project Manager and quality provisioning/.test(help);
+  return typeof help === 'string' && /--managed-lifecycle\s+Require complete SSSS, Project Manager and quality provisioning/.test(help) && /--managed-branding\s+Generate verified repo-native brand and Home scaffold/.test(help);
 }
 
 function readOptionValue(args, flag) {
@@ -52,8 +52,8 @@ export function creationArgs(args, { readFileSync } = {}) {
     }
   }
 
-  const forwarded = working.filter(arg => arg !== '--local-only' && arg !== '--managed-lifecycle');
-  forwarded.push('--managed-lifecycle');
+  const forwarded = working.filter(arg => arg !== '--local-only' && arg !== '--managed-lifecycle' && arg !== '--managed-branding');
+  forwarded.push('--managed-lifecycle', '--managed-branding');
   if (!local && !forwarded.includes('--github')) forwarded.push('--github');
   return forwarded;
 }

@@ -236,14 +236,14 @@ async function changeDependencies(args, finalize = false) {
 async function createManagedPlugin(args) {
   try {
     if (args.includes('--help') || args.includes('-h') || !args.length) {
-      console.log('Plugin Manager create provisions a CLI, registered Total Recall/SSSS brain, Project Manager documents and Code Quality gates before linking or remote creation. Supports --tier <core|open|commercial>, --archetype <capability-app|service-connector|commercial-managed|bundled-core|brick-only|import-bridge>, and --spec <PluginSpec-v1.json|->. Private GitHub is the default (commercial plugins always stay private); --local-only skips GitHub, --no-install skips the runtime link only, and --public explicitly selects public visibility for open/core plugins. A scaffold is not a release.');
+      console.log('Plugin Manager create provisions a CLI, registered Total Recall/SSSS brain, Project Manager documents and Code Quality gates, original logo, accessible brand tokens and scoped scaffold before linking or remote creation. Supports --tier <core|open|commercial>, --archetype <capability-app|service-connector|commercial-managed|bundled-core|brick-only|import-bridge>, and --spec <PluginSpec-v1.json|->. Private GitHub is the default (commercial plugins always stay private); --local-only skips GitHub, --no-install skips the runtime link only, and --public explicitly selects public visibility for open/core plugins. A scaffold is not a release.');
       return delegateToCorePlugin('create', ['--help']);
     }
     const forwarded = creationArgs(args);
     const help = execFileSync('total-recall', ['plugin', 'create', '--help'], {
       encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000,
     });
-    if (!supportsManagedLifecycle(help)) throw new Error('Installed Total Recall Core does not support managed plugin lifecycle; update Core before creating a plugin. No scaffold was created.');
+    if (!supportsManagedLifecycle(help)) throw new Error('Installed Total Recall Core does not support managed plugin lifecycle and branding; update Core before creating a plugin. No scaffold was created.');
     if (forwarded.includes('--github')) {
       const identity = await verifyGithubIdentity();
       if (!identity.ok) {

@@ -808,6 +808,7 @@
     "refresh_seconds": 60
   },
   "native_home_reads": ["home-inventory", "home-health", "home-compose"],
+  "runtime": { "modules": { "creation-brand": "./creation-brand.mjs" } },
   "ui": {
     "home": "home",
     "design_tokens": "DESIGN.md",

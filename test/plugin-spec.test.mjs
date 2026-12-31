@@ -120,6 +120,7 @@ test("creationArgs expands --spec, --archetype, and --tier while blocking commer
     "--archetype", "brick-only",
     "--capability",
     "--managed-lifecycle",
+    "--managed-branding",
   ]);
 
   const commercialArgs = creationArgs(["mall-checkout", "--archetype", "commercial-managed"]);

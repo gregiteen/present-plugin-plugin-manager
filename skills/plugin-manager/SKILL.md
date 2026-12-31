@@ -73,3 +73,6 @@ The native Plugin Home is the primary product surface for each plugin, not a sec
 - `present plugin-manager dependency-migrate --plugin ID --checkout ABSOLUTE_PATH --json` — preview or apply shared dependency store migration.
 - `present plugin-manager dependency-finalize --plugin ID --json` — remove a recorded migration rollback after verifying the active shared owner.
 - `present plugin-manager list|info|library|refresh|install|update|available|peers|on|off|on-use|share|unshare|monetize|license|vendor` — manage installed, bundled, peer, toggled, monetized, licensed, and shared plugins across the Mesh.
+
+## New owner branding
+Create through Plugin Manager only. The managed scaffold includes an original local SVG, contrast-checked brand tokens and a limited read-only native Home (except explicit brick-only). It remains a scaffold, not a released product. If Core does not support the branding handshake, creation stops before side effects. Author the final owner Home and workflows under Project Manager.
