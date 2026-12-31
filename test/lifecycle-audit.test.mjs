@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   SSSS_CLI,
   auditLifecycleCheckout as auditWithOwnerProbes,
+  checkConformance,
   compareSemver,
   formatLifecycleReport,
   isValidPluginId,
@@ -1015,4 +1016,46 @@ test("auditLifecycleCheckout rejects seeded telemetry object properties but allo
     registeredBrains: [{ kind: "project", path: dir, exists: true }],
   });
   assert.equal(ternaryReport.checks.conformance.ok, true, ternaryReport.checks.conformance.issues.join("; "));
+});
+
+test("page-block callable coverage exempts only explicit terminal-only operations", (t) => {
+  const dir = makeFixture(t);
+  const file = path.join(dir, "plugin.json");
+  const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  manifest.cli = { command: "demo", handler: "./cli.mjs", subcommands: [
+    { name: "status", effect: "read" },
+    { name: "local-render", effect: "write", terminal_only: true },
+  ] };
+  const chunks = path.join(dir, "ui", "chunks");
+  fs.mkdirSync(chunks, { recursive: true });
+  const page = path.join(chunks, "ops.md");
+  const writePage = names => fs.writeFileSync(page,
+    `---\ntype: ui-chunk:chunk\nplugin: demo\nsurfaces: [page]\noperations: [${names.join(", ")}]\n---\n<p>Ops</p>\n`);
+  writePage(["status"]);
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  const clean = checkConformance(dir, manifest, null);
+  assert.equal(clean.ok, true, clean.issues.join("; "));
+
+  manifest.cli.subcommands.push(
+    { name: "eligible", effect: "read", terminal_only: false },
+    { name: "limited-flags", effect: "write", terminal_only_args: ["--file"] },
+    { name: "ordinary", effect: "read" },
+  );
+  const eligible = checkConformance(dir, manifest, null);
+  assert.equal(eligible.ok, false);
+  assert.match(eligible.issues.join("\n"), /omit declared cli operations: eligible, limited-flags, ordinary/);
+  assert.doesNotMatch(eligible.issues.join("\n"), /local-render/);
+
+  for (const marker of ["true", 1, null, {}, []]) {
+    manifest.cli.subcommands = [{ name: "status", effect: "read", terminal_only: marker }];
+    const invalid = checkConformance(dir, manifest, null);
+    assert.equal(invalid.ok, false);
+    assert.match(invalid.issues.join("\n"), /terminal_only must be a boolean/);
+  }
+
+  manifest.cli.subcommands = [{ name: "status", effect: "read" }, { name: "local-render", effect: "write", terminal_only: true }];
+  writePage(["status", "local-render"]);
+  assert.equal(checkConformance(dir, manifest, null).ok, true, "documentary references remain allowed");
+  fs.writeFileSync(page, "---\ntype: ui-chunk:chunk\nplugin: demo\nsurfaces: [right]\noperations: [status]\n---\n<p>Ops</p>\n");
+  assert.match(checkConformance(dir, manifest, null).issues.join("\n"), /no validated page-surface/);
 });

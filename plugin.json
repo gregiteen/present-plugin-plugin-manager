@@ -2,7 +2,7 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "plugin-manager",
   "name": "Plugin Manager",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "Present",
   "homepage": "https://present.gregiteen.xyz",
   "description": "Autonomous plugin lifecycle manager: create, install, update, refresh, info, library, vendor, share, and audit Present plugins, visibility tiers, and skills.",

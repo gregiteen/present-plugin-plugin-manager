@@ -730,6 +730,7 @@ class PluginManagerHome extends HTMLElement {
   renderAuditsWorkspace(audit) {
     return el("section", { class: "panel" }, [
       el("h2", { text: "Lifecycle, Visibility, Skill, Dependency & Dev Preview Audits" }),
+      el("p", { class: "muted", text: "Lifecycle coverage requires browser-eligible operations in page blocks. Explicit terminal-only operations stay in their owning CLI." }),
       el("div", { class: "row" }, [
         el("label", { style: "max-width:260px" }, [
           "Target Plugin (for Lifecycle & Dev Check)",

@@ -3,7 +3,7 @@ name: plugin-manager
 description: Autonomous plugin lifecycle manager for Present plugins (create, workflow-home, composition-preview, scaffold-app, search, publish, share, dev, install, update, refresh, info, library, vendor, audit-skills, audit-visibility, set-visibility, and audit-lifecycle).
 repo_scoped: false
 metadata:
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Plugin Manager (`present plugin-manager` / `prsnt plugin-manager`)
@@ -41,7 +41,7 @@ Plugin Manager owns and enforces the complete end-to-end plugin lifecycle. Every
 9. **(i) Publish to the Present Plugin Store and share**: Publish via `present plugin-manager publish <id>` (never publish plugins to public npm) and share via `present plugin-manager share <id>`.
 10. **(j) Mesh fleet deployment and live browser verification**: Deploy across the Mesh fleet and verify live execution, rendered DOM, interactive links, and `390x844` / `1440x900` viewports via `present browser` (never rely on CLI `"ok": true` alone) before archiving the owning project.
 
-Run `present plugin-manager audit-lifecycle --path <checkout> --json` (or `--plugin <id> --json` / `--all --json`) to verify checkout readiness against these lifecycle gates. Add `--release-receipt <cq-uuid>` to require Code Quality's recorded exact committed Cloudroom release evidence.
+Run `present plugin-manager audit-lifecycle --path <checkout> --json` (or `--plugin <id> --json` / `--all --json`) to verify checkout readiness against these lifecycle gates. Explicit manifest `terminal_only: true` CLI operations do not require callable page-block coverage; they remain terminal-only and must be documented in the skill. Missing browser-eligible operations, malformed marker values, and invalid page blocks still fail. Safe documentary output references do not grant browser invocation. Add `--release-receipt <cq-uuid>` to require Code Quality's recorded exact committed Cloudroom release evidence.
 
 ## Mandatory Home Design and Functionality SOP
 

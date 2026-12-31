@@ -958,6 +958,9 @@ export function checkConformance(checkoutReal, manifest, manifestError) {
     if (!validEffects.has(sub?.effect)) {
       issues.push(`cli subcommand "${sub?.name || "(unnamed)"}" must declare a valid effect (read, write, destructive, send)`);
     }
+    if (sub?.terminal_only !== undefined && typeof sub.terminal_only !== "boolean") {
+      issues.push(`cli subcommand "${sub?.name || "(unnamed)"}" terminal_only must be a boolean`);
+    }
     for (const arg of Array.isArray(sub?.args) ? sub.args : []) {
       if (arg?.secret === true && arg.flag !== undefined) {
         issues.push(`cli secret argument "${sub?.name}.${arg?.name}" must travel over stdin without a flag`);
@@ -1030,7 +1033,10 @@ export function checkConformance(checkoutReal, manifest, manifestError) {
     if (pageBlockCount === 0) {
       issues.push("ui/chunks/ contains no validated page-surface SSSS blocks");
     } else if (subcommands.length > 0) {
-      const uncovered = subcommands.map((s) => s?.name).filter((name) => name && !coveredOps.has(name));
+      // The owning terminal CLI is the only callable surface for explicitly
+      // terminal-only operations. Keep the page-block requirement for all others.
+      const uncovered = subcommands.filter((s) => s?.terminal_only !== true)
+        .map((s) => s?.name).filter((name) => name && !coveredOps.has(name));
       if (uncovered.length > 0) {
         issues.push(`ui/chunks/ page blocks omit declared cli operations: ${uncovered.join(", ")}`);
       }
