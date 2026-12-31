@@ -14,6 +14,7 @@ import { creationArgs, supportsManagedLifecycle, resumePrivateArgs } from "./rep
 import { auditAllPluginLifecycles, auditLifecycleCheckout, formatLifecycleReport } from "./lifecycle-audit.mjs";
 import { inspectAppBricks, scaffoldApp, upgradeAppBricks } from "./app-scaffold.mjs";
 import { discoverUnifiedPlugins, formatDiscoveryReport } from "./discovery.mjs";
+import { liveCompositionPreview } from "./composition-preview.mjs";
 import { formatPublishReport, publishModelAPlugin } from "./publish-model-a.mjs";
 import { auditAllPreviewStatic, auditPreviewStatic, createDevPreviewServer, resolvePreviewTarget } from "./dev-preview.mjs";
 import {
@@ -658,9 +659,31 @@ function runWorkflowHome(args) {
   }
 }
 
+function runCompositionPreview(args) {
+  try {
+    const {values,positionals}=parseArgs({args,allowPositionals:true,options:{
+      json:{type:"boolean"},owner:{type:"string"},spec:{type:"string"},goal:{type:"string"},
+    }});
+    const goal=values.goal || positionals.join(" ");
+    const spec=values.spec ? JSON.parse(fs.readFileSync(values.spec === "-" ? 0 : values.spec,"utf8")) : null;
+    if(!goal&&!values.owner&&!spec) throw new Error("Provide a goal, --owner or --spec");
+    const result=liveCompositionPreview({goal,owner:values.owner||null,spec});
+    const lines=[
+      "Composition preview — "+result.status+" (no execution or installation)",
+      ...result.dependencies.map(d=>d.plugin+" · "+d.status+" · installed "+(d.installedVersion||"missing")+" · bundled "+(d.bundledVersion||"no")+" · "+(d.optional?"optional":"required")),
+      ...result.workflows.map(w=>(w.command||w.plugin+":"+w.operation)+" · "+w.status),
+      ...result.suggestions.flatMap(s=>[s.label,...s.stages.map(t=>"  "+t.purpose+": "+t.plugin+":"+t.operation+" · "+t.status+" · "+(t.externalPin?"external pin "+t.externalPin:"bundled candidate")), ...s.sourceProfiles.map(p=>"  "+p.purpose+": "+p.sources.join(", ")+" · "+(p.versionQualified?"installed version qualified":"version not qualified"))]),
+      ...result.semantic.matches.map(m=>"Suggested "+m.command+" · "+m.effect+" · "+(m.callable?"declared callable":"unavailable")),
+      result.authorization,
+    ];
+    return dependencyResult(values,result,lines);
+  } catch(error) { return dependencyFailure(args,error); }
+}
+
 const IMPLEMENTED = {
   create: createManagedPlugin,
   "workflow-home": runWorkflowHome,
+  "composition-preview": runCompositionPreview,
   search: searchManagedPlugins,
   "scaffold-app": runScaffoldApp,
   dev: runDevPreview,

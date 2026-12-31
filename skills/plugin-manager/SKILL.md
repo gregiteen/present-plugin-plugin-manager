@@ -1,9 +1,9 @@
 ---
 name: plugin-manager
-description: Autonomous plugin lifecycle manager for Present plugins (create, workflow-home, scaffold-app, search, publish, share, dev, install, update, refresh, info, library, vendor, audit-skills, audit-visibility, set-visibility, and audit-lifecycle).
+description: Autonomous plugin lifecycle manager for Present plugins (create, workflow-home, composition-preview, scaffold-app, search, publish, share, dev, install, update, refresh, info, library, vendor, audit-skills, audit-visibility, set-visibility, and audit-lifecycle).
 repo_scoped: false
 metadata:
-  version: "0.1.7"
+  version: "0.2.0"
 ---
 
 # Plugin Manager (`present plugin-manager` / `prsnt plugin-manager`)
@@ -56,6 +56,7 @@ The native Plugin Home is the primary product surface for each plugin, not a sec
 - `present plugin-manager status --json` — list implemented subcommands.
 - `present plugin-manager create <id> [--tier core|open|commercial] [--archetype capability-app|service-connector|commercial-managed|bundled-core|brick-only|import-bridge|workflow-home] [--spec PATH] [--local-only] [--public]` — scaffold a new plugin from `PluginSpec v1` and canonical archetypes.
 - `present plugin-manager workflow-home <list|create|info|remove> [...] [--json]` — manage declarative workflow-only Homes.
+- `present plugin-manager composition-preview --goal "goal" [--owner ID] [--spec FILE| -] --json` — read-only suggestions and validation of existing WorkflowHomeSpec references and preview-only dependency requirements. Uses Composable CLI operation library and actual bundled versions. External dependencies need explicit pins; no workflow execution, installs, copies, or persistence.
 - `present plugin-manager scaffold-app <name> [--template ssss-app|nextjs|react|flask] [--bricks ID,...] [--check DIR] [--upgrade DIR] [--json]` — scaffold or verify a multi-brick standalone application.
 - `present plugin-manager search [query] [--tier core|open|commercial] [--channel installed|bundled|official|community|peer] [--bricks-only] [--offline] [--json]` — unified Model A discovery (zero social-proof sorting).
 - `present plugin-manager publish <id> [--path PATH] [--tag TAG] [--apply <revision>] [--json]` — fail-closed Model A publish gate (`audit-visibility` + `audit-lifecycle`, including Present Home clean-substrate isolation and Project Manager 5-doc verification).

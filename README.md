@@ -22,6 +22,37 @@ Run `total-recall plugin-manager available --json` to list bundled plugin candid
 
 The installed Plugin Manager delegates common operations to Present core. `available` covers bundled sources. Search and mesh or Store operations can contact other services. Installation, updates, publishing and sharing are separate state-changing actions.
 
+### Plan a bespoke plugin or workflow
+
+```sh
+present plugin-manager composition-preview --goal "Research and produce a science documentary" --json
+present plugin-manager composition-preview --owner genetic-genealogy --json
+present plugin-manager composition-preview --spec workflow-preview.json --json
+```
+
+Plugin Studio offers the same read-only goal/owner preview. This is a capability map, not a new workflow engine: it uses the existing Composable CLI operation library, semantic retrieval, actual bundled manifest list, and WorkflowHomeSpec validator. A bundled plugin may ship an older baseline than the installed plugin, so an installed operation or source profile is not automatically present in that baseline. External plugins need explicit version requirements. Preview requirements support exact stable `x.y.z` pins or `>=x.y.z` minimums only.
+
+An illustrative preview file (not a change to the persisted WorkflowHomeSpec schema):
+
+```json
+{
+  "workflowHome": {
+    "id": "science-episode",
+    "workflows": [
+      "creative-search:search",
+      "movie-director:episode-plan"
+    ]
+  },
+  "requirements": [
+    {"plugin":"creative-search","version":">=2.4.0","operations":["search"]},
+    {"plugin":"movie-director","version":"0.6.0"},
+    {"plugin":"publisher","version":"0.1.0","optional":true}
+  ]
+}
+```
+
+Check actual installed versions before using a pin. Explicit workflow references are always required; optional missing plugins do not block independent work. Missing/ambiguous, disabled, incompatible versions, unavailable operations, effect mismatches and unpinned external dependencies are reported. A write or send declaration never becomes a read-only action from the preview. Composed command references and effects are checked, but their transitive dependency declarations are not available in the current library, so the preview marks them unverified. Provider entitlement, required arguments, execution approval and runtime readiness are separate. Curated source profiles for filmmaking, genealogy and defensive AI research are suggestions, not automatic dependencies; verify original source licenses and access. No installation, copying, command execution, publication or persistence occurs. To create a reviewed workflow-only Home, use the existing `workflow-home create` owner operation separately.
+
 ### Initialize a plugin repository
 
 Use `total-recall plugin-manager create ID --with-cli` to scaffold an owner repository and request private GitHub provisioning through the existing Core creator. An authenticated GitHub CLI session is required; no guessed owner or automatic code upload is permitted. Use `--local-only` for an explicit offline scaffold, or `--public` only when public visibility is intended. Existing checkouts are not overwritten. GitHub creation is distinct from reviewed Git push, Store publication and deployment. If the Auth/Git owner cannot provide an authenticated GitHub CLI session, provisioning stops before local creation rather than silently creating an orphan.
@@ -52,7 +83,7 @@ Peers install it with `npx total-recall plugin install peer:<this-node>/plugin-m
 ## Features
 
 - **Identifier**: `plugin-manager`
-- **Version**: 0.1.0
+- **Version**: 0.2.0
 - **Use cases**: software-development
 - **CLI Command**: `npx total-recall plugin-manager`
 

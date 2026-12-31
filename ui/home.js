@@ -119,6 +119,9 @@ class PluginManagerHome extends HTMLElement {
     this._createDescription = "";
     this._createLocalOnly = false;
     this._createOutput = null;
+    this._composeGoal = "";
+    this._composeOwner = "";
+    this._composePreview = null;
 
     this._appName = "";
     this._appTemplate = "ssss-app";
@@ -273,6 +276,16 @@ class PluginManagerHome extends HTMLElement {
       this._loading = false;
       this.paint();
     }
+  }
+
+  async previewCompositionAction() {
+    const goal=this._composeGoal.trim(), owner=this._composeOwner.trim();
+    if(!goal&&!owner) {this._error="Describe a goal or enter an owner plugin ID.";this.paint();return;}
+    const args=["--json"];
+    if(goal) args.push("--goal",goal);
+    if(owner) args.push("--owner",owner);
+    const res=await this.runAction("Composition preview","composition-preview",args);
+    if(res && typeof res==="object") {this._composePreview=res;this.paint();}
   }
 
   async createPluginAction() {
@@ -580,6 +593,36 @@ class PluginManagerHome extends HTMLElement {
     ]);
   }
 
+  renderCompositionPanel() {
+    const r=this._composePreview;
+    const versionLabel=s=>s.bundledVersion ? "Bundled baseline "+s.bundledVersion+" · installed "+(s.installedVersion||s.version||"unavailable") : "External dependency · pin "+(s.externalPin||"unavailable");
+    return el("section",{class:"panel"},[
+      el("h2",{text:"Compose a bespoke workflow"}),
+      el("p",{class:"muted",text:"Preview existing capabilities and required versions before creating a plugin or workflow-only Home. No commands are run or installed."}),
+      el("div",{class:"row"},[
+        el("label",{},["Goal",el("input",{type:"text",value:this._composeGoal,placeholder:"Research and produce a documentary",oninput:e=>{this._composeGoal=e.target.value;}})]),
+        el("label",{},["Owner plugin (optional)",el("input",{type:"text",value:this._composeOwner,placeholder:"movie-director",oninput:e=>{this._composeOwner=e.target.value;}})]),
+      ]),
+      el("button",{component:"action-button",disabled:this._loading,text:"Preview capabilities",onclick:()=>this.previewCompositionAction()}),
+      r ? el("div",{},[
+        el("p",{class:"muted",text:r.ok===false ? "Preview unavailable." : r.status+" · "+r.inventory?.bundled+" bundled plugins / "+r.inventory?.plugins+" installed declarations. Provider readiness not tested."}),
+        ...(r.suggestions||[]).map(profile=>el("section",{component:"notice"},[
+          el("h3",{text:profile.label}),
+          ...profile.stages.map(s=>el("div",{component:"plugin-row"},[
+            el("div",{},[el("strong",{text:s.purpose}),el("p",{class:"mono",text:s.plugin+":"+s.operation+" · "+s.status+" · "+(s.effect||"unknown effect")}),el("p",{class:"muted",text:versionLabel(s)}),
+              s.authorizationRequired?el("span",{class:"chip",text:"Approval needed before action"}):null]),
+          ])),
+          ...profile.sourceProfiles.map(p=>el("div",{component:"plugin-row"},[
+            el("div",{},[el("strong",{text:p.purpose}),el("p",{class:"mono",text:p.sources.join(", ")}),el("p",{class:"muted",text:"Installed version "+(p.versionQualified?"qualified":"not qualified")+" · bundled version "+(p.bundledVersionQualified?"qualified":"not qualified")+" · minimum "+p.minimum})]),
+          ])),
+        ])),
+        el("p",{class:"muted",text:"Semantic discovery: "+(r.semantic?.status||"not requested")+" (retrieval only)"}),
+        ...(r.semantic?.matches||[]).map(s=>el("div",{component:"plugin-row"},[el("div",{},[el("strong",{text:s.command}),el("p",{class:"muted",text:versionLabel(s)+" · "+s.effect+" · "+(s.callable?"declared callable":"unavailable")+(s.authorizationRequired?" · approval needed before action":"")})])])),
+        el("p",{class:"muted",text:"Suggestions aren't an executable workflow. Validate an existing WorkflowHomeSpec plus explicit dependency requirements with composition-preview --spec."}),
+      ]):null,
+    ]);
+  }
+
   renderStudioWorkspace() {
     const brickPlugins = [...this._installedMeta.values()].filter((p) => p.brickReady).map((p) => p.id);
     const specPreview = this.buildPluginSpecPreview();
@@ -592,6 +635,7 @@ class PluginManagerHome extends HTMLElement {
     ].filter(Boolean).join(" ");
 
     return el("div", { class: "studio-grid" }, [
+      this.renderCompositionPanel(),
       el("section", { class: "panel" }, [
         el("h2", { text: "Create Plugin (PluginSpec v1 & 6 Archetypes)" }),
         el("div", { class: "row" }, [
