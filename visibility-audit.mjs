@@ -301,7 +301,7 @@ function hasSpecificCgnatIp(content) {
   for (const match of content.matchAll(CGNAT_MESH_IP_RE)) {
     const third = Number(match[1]);
     const fourth = Number(match[2]);
-    // Ignore RFC 6598 network address 100.64.0.0 when cited as range documentation.
+    // Ignore RFC 6598 network address 100.64.0.0/10 base when cited as range documentation.
     if (third === 0 && fourth === 0) continue;
     return true;
   }
