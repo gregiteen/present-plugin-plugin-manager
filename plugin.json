@@ -67,68 +67,217 @@
         "description": "Minimized, offline, selected-owner native Home inventory and catalog",
         "effect": "read",
         "output": "json",
-        "args": [{"name":"catalog","flag":"--catalog","type":"boolean","label":"Include offline bundled catalog"}]
+        "args": [
+          {
+            "name": "catalog",
+            "flag": "--catalog",
+            "type": "boolean",
+            "label": "Include offline bundled catalog"
+          }
+        ],
+        "when_to_use": "Minimized, offline, selected-owner native Home inventory and catalog.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager home-inventory",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager home-inventory --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
-        "name":"home-health",
-        "description":"Minimized selected-owner skill health for native Home",
-        "effect":"read",
-        "output":"json"
+        "name": "home-health",
+        "description": "Minimized selected-owner skill health for native Home",
+        "effect": "read",
+        "output": "json",
+        "when_to_use": "Minimized selected-owner skill health for native Home.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager home-health",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager home-health --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
-        "name":"home-compose",
-        "description":"Preview capabilities for a selected installed owner, without arbitrary paths or execution",
-        "effect":"read",
-        "output":"json",
-        "args":[{"name":"owner","flag":"--owner","type":"string","required":true,"label":"Installed owner plugin ID"}]
+        "name": "home-compose",
+        "description": "Preview capabilities for a selected installed owner, without arbitrary paths or execution",
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "owner",
+            "flag": "--owner",
+            "type": "string",
+            "required": true,
+            "label": "Installed owner plugin ID"
+          }
+        ],
+        "when_to_use": "Preview capabilities for a selected installed owner, without arbitrary paths or execution.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager home-compose",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager home-compose --owner <owner> --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "status",
         "description": "Show implemented Plugin Manager subcommands",
         "effect": "read",
-        "output": "json"
+        "output": "json",
+        "when_to_use": "Show implemented Plugin Manager subcommands.",
+        "returns": {
+          "ok": "boolean",
+          "status": "plugin-manager readiness and capability state",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager status --json"
+        ],
+        "next_commands": [
+          "present plugin-manager home-inventory --json",
+          "present plugin-manager home-health --json"
+        ]
       },
       {
         "name": "list",
         "description": "List installed plugins with source and sharing state",
         "effect": "read",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "List installed plugins with source and sharing state.",
+        "returns": {
+          "output": "text output for plugin-manager list"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager list"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "library",
         "description": "Inspect installed plugin CLI operation library",
         "effect": "read",
-        "output": "json"
+        "output": "json",
+        "when_to_use": "Inspect installed plugin CLI operation library.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager library",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager library --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "chunks",
         "description": "Search installed SSSS UI chunks and validate owner files",
         "effect": "read",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Search installed SSSS UI chunks and validate owner files.",
+        "returns": {
+          "output": "text output for plugin-manager chunks"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager chunks"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "refresh",
         "description": "Rebuild installed command inventories and instruction surfaces",
         "effect": "write",
-        "output": "json"
+        "output": "json",
+        "when_to_use": "Rebuild installed command inventories and instruction surfaces.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager refresh",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager refresh --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "info",
         "description": "Show manifest, provenance, hash and task history for a plugin",
         "effect": "read",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Show manifest, provenance, hash and task history for a plugin.",
+        "returns": {
+          "output": "text output for plugin-manager info"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager info"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "available",
         "description": "List bundled plugins available to install",
         "effect": "read",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "List bundled plugins available to install.",
+        "returns": {
+          "output": "text output for plugin-manager available"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager available"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "peers",
         "description": "List plugins shared by mesh peers",
         "effect": "read",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "List plugins shared by mesh peers.",
+        "returns": {
+          "output": "text output for plugin-manager peers"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager peers"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "search",
@@ -190,6 +339,19 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Unified Model A semantic discovery across Installed, Bundled Core, Signed Official Catalog, GitHub topic:present-plugin community, and Mesh Peers (zero social-proof sorting).",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager search",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager search --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -197,7 +359,20 @@
         "description": "Reinstall plugins whose source moved ahead",
         "effect": "write",
         "output": "json",
-        "timeout_ms": 600000
+        "timeout_ms": 600000,
+        "when_to_use": "Reinstall plugins whose source moved ahead.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager update",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager update --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "create",
@@ -256,6 +431,17 @@
             "type": "boolean",
             "label": "Explicitly create a public GitHub repo (open/core tiers only)"
           }
+        ],
+        "when_to_use": "Scaffold a plugin from --tier, --archetype, or --spec (PluginSpec v1) with Auth-backed private GitHub provisioning by default; commercial plugins never allow --public.",
+        "returns": {
+          "output": "text output for plugin-manager create"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager create"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -324,6 +510,19 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Create, list, inspect, or remove declarative workflow-only Homes rendered on Present Home's shared generative surface without a base plugin.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager workflow-home",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager workflow-home --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -333,10 +532,43 @@
         "output": "json",
         "timeout_ms": 120000,
         "args": [
-          {"name":"goal","flag":"--goal","type":"string","label":"User goal to map to declared capabilities"},
-          {"name":"owner","flag":"--owner","type":"string","label":"Existing owner plugin ID"},
-          {"name":"spec","flag":"--spec","type":"string","label":"Local preview JSON file or - for stdin"},
-          {"name":"json","flag":"--json","type":"boolean","label":"Machine-readable preview"}
+          {
+            "name": "goal",
+            "flag": "--goal",
+            "type": "string",
+            "label": "User goal to map to declared capabilities"
+          },
+          {
+            "name": "owner",
+            "flag": "--owner",
+            "type": "string",
+            "label": "Existing owner plugin ID"
+          },
+          {
+            "name": "spec",
+            "flag": "--spec",
+            "type": "string",
+            "label": "Local preview JSON file or - for stdin"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "type": "boolean",
+            "label": "Machine-readable preview"
+          }
+        ],
+        "when_to_use": "Preview goal-to-capability composition and audit existing workflow dependencies, versions and effects without execution.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager composition-preview",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager composition-preview --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -360,6 +592,19 @@
             "type": "string",
             "label": "Reviewed revision"
           }
+        ],
+        "when_to_use": "Preview or resume private GitHub origin for an existing registered plugin without re-scaffolding or pushing.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager resume-private",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager resume-private --plugin <plugin> --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -367,43 +612,120 @@
         "description": "Install a plugin from bundled id, path, git URL, HTTPS share link, or peer",
         "effect": "write",
         "output": "text",
-        "timeout_ms": 600000
+        "timeout_ms": 600000,
+        "when_to_use": "Install a plugin from bundled id, path, git URL, HTTPS share link, or peer.",
+        "returns": {
+          "output": "text output for plugin-manager install"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager install"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "remove",
         "description": "Uninstall a plugin from the shared folder",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Uninstall a plugin from the shared folder.",
+        "returns": {
+          "output": "text output for plugin-manager remove"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager remove"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "on",
         "description": "Enable a plugin for this repo or --all-repos",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Enable a plugin for this repo or --all-repos.",
+        "returns": {
+          "output": "text output for plugin-manager on"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager on"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "off",
         "description": "Disable a plugin for this repo or --all-repos",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Disable a plugin for this repo or --all-repos.",
+        "returns": {
+          "output": "text output for plugin-manager off"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager off"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "on-use",
         "description": "Enable a plugin on deliberate use",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Enable a plugin on deliberate use.",
+        "returns": {
+          "output": "text output for plugin-manager on-use"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager on-use"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "share",
         "description": "Offer an installed plugin by direct link and mesh",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Offer an installed plugin by direct link and mesh.",
+        "returns": {
+          "output": "text output for plugin-manager share"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager share"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "unshare",
         "description": "Stop offering an installed plugin",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Stop offering an installed plugin.",
+        "returns": {
+          "output": "text output for plugin-manager unshare"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager unshare"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "publish",
@@ -443,25 +765,75 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Model A zero-custody publish: verify audit-visibility and audit-lifecycle, preview or tag HEAD, and apply GitHub topic present-plugin for public repos (commercial private repos emit Official Catalog metadata only).",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager publish",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager publish --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
         "name": "monetize",
         "description": "Configure plugin pricing, billing period, and payout recipient",
         "effect": "write",
-        "output": "json"
+        "output": "json",
+        "when_to_use": "Configure plugin pricing, billing period, and payout recipient.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager monetize",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager monetize --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "license",
         "description": "Check, activate, or checkout a plugin license",
         "effect": "write",
-        "output": "json"
+        "output": "json",
+        "when_to_use": "Check, activate, or checkout a plugin license.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager license",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager license --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "vendor",
         "description": "Vendor a plugin into a project as a brick",
         "effect": "write",
-        "output": "text"
+        "output": "text",
+        "when_to_use": "Vendor a plugin into a project as a brick.",
+        "returns": {
+          "output": "text output for plugin-manager vendor"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager vendor"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "scaffold-app",
@@ -523,6 +895,19 @@
             "type": "string",
             "label": "Re-vendor and upgrade locked capability bricks in an existing app directory"
           }
+        ],
+        "when_to_use": "Scaffold a standalone application (ssss-app, nextjs, react, flask) pre-composed with host-free capability bricks and bricks.lock.json, or check brick drift with --check.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager scaffold-app",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager scaffold-app --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -567,13 +952,39 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Start a loopback hot-reload preview server (1440px/768px/390px viewports, state fixtures, DESIGN.md CSS hot-swap) or run --check static Home UI audit.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager dev",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager dev --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
         "name": "audit-skills",
         "description": "Verify every installed plugin ships SKILL.md and manifest.skills",
         "effect": "read",
-        "output": "json"
+        "output": "json",
+        "when_to_use": "Verify every installed plugin ships SKILL.md and manifest.skills.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager audit-skills",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager audit-skills --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "audit-lifecycle",
@@ -612,6 +1023,19 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Audit a plugin checkout (or --all installed plugins) against the complete end-to-end plugin lifecycle and conformance checklist.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager audit-lifecycle",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager audit-lifecycle --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -651,6 +1075,19 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Verify 3-tier open-core and closed commercial license and GitHub visibility compliance.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager audit-visibility",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager audit-visibility --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -696,6 +1133,19 @@
             "type": "boolean",
             "label": "Machine-readable JSON output"
           }
+        ],
+        "when_to_use": "Preview or apply an Auth-backed GitHub repository visibility change while blocking public exposure of commercial plugins.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager set-visibility",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager set-visibility --visibility <visibility> --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -703,7 +1153,20 @@
         "description": "Inspect source checkout host versions and physical dependency targets",
         "effect": "read",
         "output": "json",
-        "timeout_ms": 300000
+        "timeout_ms": 300000,
+        "when_to_use": "Inspect source checkout host versions and physical dependency targets.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager dependency-audit",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present plugin-manager dependency-audit --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
+        ]
       },
       {
         "name": "dependency-migrate",
@@ -757,6 +1220,19 @@
             "type": "boolean",
             "label": "Checkout users and installers have been stopped"
           }
+        ],
+        "when_to_use": "Preview, provision the first shared target, or migrate one owner to an approved shared target.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager dependency-migrate",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager dependency-migrate --plugin <plugin> --checkout <checkout> --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       },
       {
@@ -799,6 +1275,19 @@
             "type": "boolean",
             "label": "Checkout users and installers have been stopped"
           }
+        ],
+        "when_to_use": "Remove one recorded migration rollback after verifying the active shared owner.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for plugin-manager dependency-finalize",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present plugin-manager dependency-finalize --plugin <plugin> --checkout <checkout> --rollback <rollback> --json"
+        ],
+        "next_commands": [
+          "present plugin-manager status --json"
         ]
       }
     ]
@@ -807,8 +1296,16 @@
     "command": "status",
     "refresh_seconds": 60
   },
-  "native_home_reads": ["home-inventory", "home-health", "home-compose"],
-  "runtime": { "modules": { "creation-brand": "./creation-brand.mjs" } },
+  "native_home_reads": [
+    "home-inventory",
+    "home-health",
+    "home-compose"
+  ],
+  "runtime": {
+    "modules": {
+      "creation-brand": "./creation-brand.mjs"
+    }
+  },
   "ui": {
     "home": "home",
     "design_tokens": "DESIGN.md",
@@ -818,7 +1315,12 @@
         "kind": "panel",
         "tag": "tr-plugin-manager-home",
         "module": "ui/home.js",
-        "props": { "host": { "type": "object", "required": true } },
+        "props": {
+          "host": {
+            "type": "object",
+            "required": true
+          }
+        },
         "description": "Plugin Manager lifecycle, visibility, and SKILL.md coverage console"
       }
     ]
